@@ -851,44 +851,6 @@
   background: var(--color-lilac);
 }
 
-.audio-player {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 16px;
-  margin-top: auto;
-  padding-top: 16px;
-  border-top: 1px solid var(--color-line-soft);
-}
-
-.player-line {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 4px;
-  flex-wrap: wrap;
-}
-
-.player-name {
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.player-state {
-  font-size: 13px;
-  color: var(--color-muted);
-}
-
-.player-side {
-  text-align: right;
-}
-
-.player-side-value {
-  font-family: var(--font-mono);
-  font-size: 14px;
-  margin-top: 3px;
-}
-
 /* Now playing */
 .np-badges {
   display: flex;

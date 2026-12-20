@@ -337,13 +337,7 @@ export function AudioPanel({ audio }: AudioPanelProps) {
       id="audio"
       title="Звук"
       className="span-5"
-      meta={
-        audio.muted ? (
-          <StatusBadge tone="warn">выключен</StatusBadge>
-        ) : (
-          <StatusBadge tone="info">{playerLabel(audio.player)}</StatusBadge>
-        )
-      }
+      meta={audio.muted ? <StatusBadge tone="warn">выключен</StatusBadge> : undefined}
     >
       <div className="audio-top">
         <SevenSeg value={String(volumePct)} height={56} ariaLabel={`Громкость ${volumePct}%`} />
@@ -360,27 +354,6 @@ export function AudioPanel({ audio }: AudioPanelProps) {
         {steps.map((on, i) => (
           <span key={i} className={on ? 'vol-step on' : 'vol-step'} />
         ))}
-      </div>
-
-      <div className="audio-player">
-        <div>
-          <div className="metric-label">Источник</div>
-          <div className="player-line">
-            <span
-              className="led-dot"
-              style={{ background: audio.player && audio.player !== 'none' ? 'var(--color-lilac)' : 'var(--color-faint)' }}
-              aria-hidden="true"
-            />
-            <span className="player-name">{playerLabel(audio.player)}</span>
-            {audio.state ? <span className="player-state">· {playerStateLabel(audio.state)}</span> : null}
-          </div>
-        </div>
-        {audio.player_volume != null ? (
-          <div className="player-side">
-            <div className="metric-label">Soloist</div>
-            <div className="player-side-value">{audio.player_volume}%</div>
-          </div>
-        ) : null}
       </div>
     </Panel>
   )
