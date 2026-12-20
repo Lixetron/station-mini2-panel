@@ -441,13 +441,14 @@ func topProcesses(procs []procInfo, n int) []telemetry.Process {
 }
 
 type serviceSpec struct {
-	name  string
-	label string
-	match func(procInfo) bool
+	name             string
+	label            string
+	match            func(procInfo) bool
+	hideWhenInactive bool
 }
 
 var serviceSpecs = []serviceSpec{
-	{name: "quasar-bridge", label: "Quasar Bridge", match: func(p procInfo) bool { return p.comm == "quasar-bridge" }},
+	{name: "quasar-bridge", label: "Quasar Bridge", match: func(p procInfo) bool { return p.comm == "quasar-bridge" }, hideWhenInactive: true},
 	{name: "soloist", label: "Soloist", match: func(p procInfo) bool { return p.display == "soloist" }},
 	{name: "spotify-mini2", label: "spotify-mini2", match: func(p procInfo) bool { return p.comm == "spotify-mini2" }},
 	{name: "maind", label: "Алиса (maind)", match: func(p procInfo) bool { return p.comm == "maind" }},
@@ -465,6 +466,9 @@ func buildServices(procs []procInfo) []telemetry.Service {
 				found = true
 				rss += p.rssKB
 			}
+		}
+		if !found && spec.hideWhenInactive {
+			continue
 		}
 		svc := telemetry.Service{Name: spec.name, Label: spec.label, Active: found}
 		if found {

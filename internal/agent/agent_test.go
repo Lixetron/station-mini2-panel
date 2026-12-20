@@ -100,6 +100,16 @@ func TestBuildServicesAggregatesMaind(t *testing.T) {
 	if s := byName["dropbear"]; s.Active {
 		t.Fatalf("dropbear should be inactive: %+v", s)
 	}
+	if s := byName["quasar-bridge"]; !s.Active || s.RSSKB == nil || *s.RSSKB != 200 {
+		t.Fatalf("running quasar-bridge service = %+v", s)
+	}
+	withoutBridge := map[string]telemetry.Service{}
+	for _, s := range buildServices(procs[:1]) {
+		withoutBridge[s.Name] = s
+	}
+	if _, ok := withoutBridge["quasar-bridge"]; ok {
+		t.Fatal("inactive quasar-bridge must be hidden")
+	}
 }
 
 func TestParseTargets(t *testing.T) {
