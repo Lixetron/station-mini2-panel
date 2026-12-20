@@ -4,6 +4,7 @@ package telemetry
 import (
 	"errors"
 	"fmt"
+	"net/url"
 )
 
 // Snapshot is one point-in-time report from the station. Every section except
@@ -20,6 +21,7 @@ type Snapshot struct {
 	Disks     []Disk    `json:"disks,omitempty"`
 	TempC     *float64  `json:"temperature_c,omitempty"`
 	Audio     *Audio    `json:"audio,omitempty"`
+	Music     *Music    `json:"music,omitempty"`
 	Services  []Service `json:"services,omitempty"`
 	Processes []Process `json:"processes,omitempty"`
 	Network   *Network  `json:"network,omitempty"`
@@ -57,6 +59,16 @@ type Audio struct {
 	Player       string `json:"player,omitempty"`
 	State        string `json:"state,omitempty"`
 	PlayerVolume *int   `json:"player_volume,omitempty"`
+}
+
+// Music is the track currently playing (or paused) on the station.
+type Music struct {
+	Source string `json:"source"`
+	State  string `json:"state"`
+	Title  string `json:"title,omitempty"`
+	Artist string `json:"artist,omitempty"`
+	Album  string `json:"album,omitempty"`
+	Cover  string `json:"cover_url,omitempty"`
 }
 
 type Service struct {
@@ -127,6 +139,26 @@ func (s *Snapshot) Validate() error {
 		}
 		if s.Audio.PlayerVolume != nil && (*s.Audio.PlayerVolume < 0 || *s.Audio.PlayerVolume > 100) {
 			return errors.New("audio.player_volume out of range")
+		}
+	}
+	if s.Music != nil {
+		m := s.Music
+		if m.Source != "spotify" && m.Source != "yandex" {
+			return errors.New("music.source must be spotify or yandex")
+		}
+		if m.State != "playing" && m.State != "paused" {
+			return errors.New("music.state must be playing or paused")
+		}
+		for name, v := range map[string]string{"title": m.Title, "artist": m.Artist, "album": m.Album} {
+			if len([]rune(v)) > 500 {
+				return fmt.Errorf("music.%s is too long", name)
+			}
+		}
+		if m.Cover != "" {
+			u, err := url.Parse(m.Cover)
+			if err != nil || u.Scheme != "https" || u.Host == "" || len(m.Cover) > 1024 {
+				return errors.New("music.cover_url must be an https URL")
+			}
 		}
 	}
 	for i, svc := range s.Services {

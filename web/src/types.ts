@@ -32,6 +32,15 @@ export interface Audio {
   player_volume?: number
 }
 
+export interface Music {
+  source: string
+  state: string
+  title?: string
+  artist?: string
+  album?: string
+  cover_url?: string
+}
+
 export interface Service {
   name: string
   label?: string
@@ -61,6 +70,7 @@ export interface Snapshot {
   disks?: Disk[]
   temperature_c?: number
   audio?: Audio
+  music?: Music
   services?: Service[]
   processes?: Process[]
   network?: Network

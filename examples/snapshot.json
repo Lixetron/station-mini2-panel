@@ -30,8 +30,15 @@
     "volume_max": 20,
     "muted": false,
     "player": "spotify",
-    "state": "paused",
+    "state": "playing",
     "player_volume": 50
+  },
+  "music": {
+    "source": "spotify",
+    "state": "playing",
+    "title": "GODDESS",
+    "artist": "Written by Wolves",
+    "cover_url": "https://image-cdn-fa.spotifycdn.com/image/ab67616d00001e02ea596acacbb7a06b6afaeac7"
   },
   "services": [
     { "name": "quasar-bridge", "label": "Quasar Bridge", "active": true, "rss_kb": 40100 },

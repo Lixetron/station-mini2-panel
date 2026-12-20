@@ -7,6 +7,7 @@ func TestValidate(t *testing.T) {
 		Memory: &Memory{TotalKB: 243996, AvailableKB: 60536},
 		Disks:  []Disk{{Mount: "/data", TotalKB: 89568, AvailKB: 18712}},
 		Audio:  &Audio{Volume: 10, VolumeMax: 20},
+		Music:  &Music{Source: "spotify", State: "playing", Title: "GODDESS", Artist: "Written by Wolves", Cover: "https://example.com/cover.jpg"},
 	}
 	if err := ok.Validate(); err != nil {
 		t.Fatalf("valid snapshot rejected: %v", err)
@@ -22,6 +23,10 @@ func TestValidate(t *testing.T) {
 		"disk used":        {Disks: []Disk{{Mount: "/data", TotalKB: 100, UsedKB: 101, AvailKB: 10}}},
 		"audio volume":     {Audio: &Audio{Volume: 21, VolumeMax: 20}},
 		"player volume":    {Audio: &Audio{Volume: 10, VolumeMax: 20, PlayerVolume: intPtr(101)}},
+		"music source":     {Music: &Music{Source: "ytm", State: "playing"}},
+		"music state":      {Music: &Music{Source: "spotify", State: "stopped"}},
+		"music cover":      {Music: &Music{Source: "spotify", State: "playing", Cover: "http://example.com/cover.jpg"}},
+		"music title long": {Music: &Music{Source: "spotify", State: "playing", Title: string(make([]rune, 501))}},
 		"service no name":  {Services: []Service{{Label: "x"}}},
 		"service rss":      {Services: []Service{{Name: "x", RSSKB: int64Ptr(-1)}}},
 		"process rss":      {Processes: []Process{{Name: "x", RSSKB: -1}}},

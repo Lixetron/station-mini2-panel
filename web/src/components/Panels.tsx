@@ -1,4 +1,5 @@
-import type { Audio, Disk, Memory, Process, Service } from '../types'
+import { useState } from 'react'
+import type { Audio, Disk, Memory, Music, Process, Service } from '../types'
 import type { Tone } from '../lib/format'
 import {
   TONE_COLOR,
@@ -18,6 +19,76 @@ import { SevenSeg } from './SevenSeg'
 
 function EmptyHint({ children }: { children: string }) {
   return <p className="empty-hint">{children}</p>
+}
+
+interface NowPlayingPanelProps {
+  music?: Music
+}
+
+function TrackCover({ src, alt }: { src?: string; alt: string }) {
+  const [failed, setFailed] = useState(false)
+  if (src && !failed) {
+    return (
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+      />
+    )
+  }
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9 18V5l12-2v13" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="18" cy="16" r="3" />
+    </svg>
+  )
+}
+
+export function NowPlayingPanel({ music }: NowPlayingPanelProps) {
+  if (!music) {
+    return (
+      <Panel id="music" title="Сейчас играет" className="span-12">
+        <EmptyHint>Сейчас ничего не играет.</EmptyHint>
+      </Panel>
+    )
+  }
+  const title = music.title || 'Трек без названия'
+  const artist = music.artist || 'Исполнитель неизвестен'
+
+  return (
+    <Panel
+      id="music"
+      title="Сейчас играет"
+      className="span-12"
+      meta={
+        <div className="np-badges">
+          <span className={`music-source ${music.source === 'spotify' ? 'spotify' : 'yandex'}`}>
+            <span className="led-dot" aria-hidden="true" />
+            {playerLabel(music.source)}
+          </span>
+          <StatusBadge tone={music.state === 'playing' ? 'ok' : 'muted'}>{playerStateLabel(music.state)}</StatusBadge>
+        </div>
+      }
+    >
+      <div className="now-playing">
+        <div className="np-cover">
+          <TrackCover
+            key={music.cover_url ?? 'none'}
+            src={music.cover_url}
+            alt={music.album ? `Обложка альбома «${music.album}»` : `Обложка трека «${title}»`}
+          />
+        </div>
+        <div className="np-info">
+          <div className="np-title">{title}</div>
+          <div className="np-artist">{artist}</div>
+          {music.album ? <div className="np-album">{music.album}</div> : null}
+        </div>
+      </div>
+    </Panel>
+  )
 }
 
 interface MemoryPanelProps {

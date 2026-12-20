@@ -40,6 +40,7 @@ func Collect(now time.Time) telemetry.Snapshot {
 		Disks:     readDisks(),
 		TempC:     readTemp(),
 		Audio:     readAudio(),
+		Music:     readMusic(),
 		Network:   readNetwork(),
 		Processes: topProcesses(procs, 8),
 		Services:  buildServices(procs),

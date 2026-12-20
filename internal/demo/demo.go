@@ -100,8 +100,15 @@ func (g *Generator) Snapshot(now time.Time) telemetry.Snapshot {
 			VolumeMax:    20,
 			Muted:        false,
 			Player:       "spotify",
-			State:        "paused",
+			State:        "playing",
 			PlayerVolume: &playerVolume,
+		},
+		Music: &telemetry.Music{
+			Source: "spotify",
+			State:  "playing",
+			Title:  "GODDESS",
+			Artist: "Written by Wolves",
+			Cover:  "https://image-cdn-fa.spotifycdn.com/image/ab67616d00001e02ea596acacbb7a06b6afaeac7",
 		},
 		Services: []telemetry.Service{
 			{Name: "quasar-bridge", Label: "Quasar Bridge", Active: true, RSSKB: &rssBridge},

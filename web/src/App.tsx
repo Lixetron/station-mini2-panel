@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import type { ChartPoint } from './components/HistoryChart'
-import { AudioPanel, MemoryPanel, ServicesPanel, StoragePanel, TemperaturePanel } from './components/Panels'
+import { AudioPanel, MemoryPanel, NowPlayingPanel, ServicesPanel, StoragePanel, TemperaturePanel } from './components/Panels'
 import { StatusRing } from './components/StatusRing'
 import type { RingZone } from './components/StatusRing'
 import { useNow, usePanelData } from './hooks/usePanelData'
@@ -155,6 +155,7 @@ export default function App() {
           {snap ? (
             <>
               <div className="panels-grid grid grid-cols-12 gap-4">
+                <NowPlayingPanel music={snap.music} />
                 <MemoryPanel memory={snap.memory} chart={memChart} />
                 <TemperaturePanel temp={snap.temperature_c} chart={tempChart} />
                 <StoragePanel disks={snap.disks} />
