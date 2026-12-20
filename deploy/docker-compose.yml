@@ -1,0 +1,10 @@
+services:
+  station-mini2-panel:
+    image: ghcr.io/lixetron/station-mini2-panel:latest
+    container_name: station-mini2-panel
+    restart: unless-stopped
+    ports:
+      - "8090:8080"
+    environment:
+      PANEL_TOKEN: ${PANEL_TOKEN:?PANEL_TOKEN is required}
+      PANEL_SOURCE: ${PANEL_SOURCE:?PANEL_SOURCE is required}

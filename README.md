@@ -202,6 +202,22 @@ API агента на колонке (`:8081`):
 
 ## Docker
 
+### Готовый образ из GHCR
+
+При публикации GitHub Release workflow `.github/workflows/release.yml` собирает и пушит образ
+`ghcr.io/lixetron/station-mini2-panel` с тегами `<release-tag>` и `latest`.
+
+```bash
+cd deploy
+cp panel.env.example .env   # PANEL_TOKEN и PANEL_SOURCE
+docker compose up -d
+```
+
+Панель будет доступна на `http://<сервер>:8090` (порт хоста меняется в `deploy/docker-compose.yml`).
+Если пакет в GHCR закрыт, на сервере нужен `docker login ghcr.io` или публичная видимость пакета.
+
+### Локальная сборка
+
 ```bash
 docker build -t station-mini2-panel .
 docker run --rm -p 8080:8080 station-mini2-panel --demo
@@ -236,7 +252,7 @@ internal/demo/       синтетическая колонка для отлад
 internal/server/     API и раздача встроенного фронтенда
 internal/agent/      сбор метрик из /proc, /sys и файлов состояния; HTTP API и push
 internal/poller/     опрос GET /api/metrics агента (pull-режим)
-deploy/              init-скрипт S98station-agent и пример config.env
+deploy/              init-скрипт S98station-agent, config.env, docker-compose.yml
 web/                 React + Vite + TypeScript + Tailwind
 examples/snapshot.json
 ```
