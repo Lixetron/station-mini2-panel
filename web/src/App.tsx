@@ -124,9 +124,9 @@ export default function App() {
             </div>
             <div className="topbar-right">
               {demo ? <span className="demo-badge">демо-данные</span> : null}
-              <span className={`status-pill ${online ? 'is-online' : 'is-offline'}`}>
+              <span className={`status-pill ${online ? 'is-online' : snap ? 'is-offline' : 'is-idle'}`}>
                 <span className="led-dot" aria-hidden="true" />
-                {online ? 'на связи' : 'не в сети'}
+                {online ? 'на связи' : snap ? 'не в сети' : 'ожидание'}
               </span>
               <span className="updated-at">
                 {state?.last_seen ? `обновлено ${formatAgo(state.last_seen, serverNow)}` : 'ожидание данных'}

@@ -300,6 +300,10 @@
   background: var(--color-coral);
 }
 
+.status-pill.is-idle .led-dot {
+  background: var(--color-faint);
+}
+
 .demo-badge {
   padding: 6px 10px;
   border-radius: 999px;

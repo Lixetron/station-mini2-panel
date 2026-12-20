@@ -31,7 +31,7 @@ interface SevenSegProps {
 
 export function SevenSeg({ value, height = 64, ariaLabel }: SevenSegProps) {
   const chars = [...value].filter((ch) => ch === '.' || ch === '-' || /\d/.test(ch))
-  const widths = chars.map((ch) => (ch === '.' ? 14 : ch === '-' ? 52 : 52))
+  const widths = chars.map((ch) => (ch === '.' ? 14 : 52))
   const totalWidth = Math.max(1, widths.reduce((sum, w) => sum + w, 0))
 
   let x = 0

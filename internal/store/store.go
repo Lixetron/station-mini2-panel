@@ -57,19 +57,6 @@ func (s *Store) Ingest(snap telemetry.Snapshot, now time.Time) {
 	}
 }
 
-// SeedHistory appends historical points without touching the latest snapshot.
-func (s *Store) SeedHistory(points []Point) {
-	if len(points) == 0 {
-		return
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.history = append(s.history, points...)
-	if len(s.history) > s.maxHistory {
-		s.history = append([]Point(nil), s.history[len(s.history)-s.maxHistory:]...)
-	}
-}
-
 type State struct {
 	Now      int64                `json:"now"`
 	Online   bool                 `json:"online"`

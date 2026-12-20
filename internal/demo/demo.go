@@ -48,7 +48,7 @@ func (g *Generator) Snapshot(now time.Time) telemetry.Snapshot {
 	memAvail := int64(g.memAvail)
 	memTotal := int64(243996)
 	free := int64(clamp(float64(memAvail)*0.115, 4200, 8600))
-	cached := int64(73488 + (g.rng.Float64()-0.5)*4000)
+	cached := int64(clamp(73488+(g.rng.Float64()-0.5)*4000, 68000, 79000))
 	temp := round1(g.tempC)
 	load := round2(g.load1)
 	playerVolume := 50

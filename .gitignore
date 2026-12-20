@@ -11,7 +11,7 @@
 # impeccable working material
 /.impeccable/questions/
 /.impeccable/mocks/
-/.impeccable/review/
+/.impeccable/review*/
 /.impeccable/critique/
 /.impeccable/config.local.json
 /.impeccable/build/

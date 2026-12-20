@@ -5,6 +5,7 @@ import {
   formatPct,
   formatTemp,
   kbToMb,
+  memoryTone,
   playerLabel,
   playerStateLabel,
   ratioPct,
@@ -25,7 +26,7 @@ interface MemoryPanelProps {
 }
 
 export function MemoryPanel({ memory, chart }: MemoryPanelProps) {
-  const tone: Tone = memory ? (ratioPct(memory.available_kb, memory.total_kb) < 10 ? 'crit' : ratioPct(memory.available_kb, memory.total_kb) < 20 ? 'warn' : 'ok') : 'muted'
+  const tone: Tone = memory ? memoryTone(ratioPct(memory.available_kb, memory.total_kb)) : 'muted'
   if (!memory) {
     return (
       <Panel id="memory" title="Память" className="span-7">
@@ -177,7 +178,8 @@ export function StoragePanel({ disks }: StoragePanelProps) {
       </Panel>
     )
   }
-  const tmp = disks?.find((d) => d.mount === '/tmp' && d.mount !== main.mount)
+  const tmp = disks?.find((d) => d.mount === '/tmp')
+  const showTmp = tmp != null && tmp.mount !== main.mount
   const availPct = ratioPct(main.avail_kb, main.total_kb)
   const tone: Tone = availPct < 10 ? 'crit' : availPct < 25 ? 'warn' : 'ok'
   const used = main.used_kb ?? Math.max(0, main.total_kb - main.avail_kb)
@@ -222,7 +224,7 @@ export function StoragePanel({ disks }: StoragePanelProps) {
         ) : null}
       </div>
 
-      {tmp ? (
+      {showTmp && tmp ? (
         <div className="disk-row">
           <div className="disk-row-head">
             <span className="disk-mount">{tmp.mount}</span>

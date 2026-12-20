@@ -56,14 +56,8 @@ export const formatAgo = (ms: number | null | undefined, now: number): string =>
 }
 
 const timeFmt = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' })
-const timeSecFmt = new Intl.DateTimeFormat('ru-RU', {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-})
 
 export const formatTime = (ms: number): string => timeFmt.format(ms)
-export const formatTimeSec = (ms: number): string => timeSecFmt.format(ms)
 
 export const formatTemp = (v: number | null | undefined, digits = 1): string => {
   if (v == null || !Number.isFinite(v)) return '—'
