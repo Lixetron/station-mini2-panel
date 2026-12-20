@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "device": {
+    "name": "Станция Мини 2",
+    "model": "yandexmini_2",
+    "firmware": "0.369.1.46.4778262943.20261013.299",
+    "ip": "192.168.1.60",
+    "mac": "02:00:00:00:00:01"
+  },
+  "uptime_s": 2613,
+  "load1": 0.24,
+  "load5": 0.18,
+  "load15": 0.12,
+  "memory": {
+    "total_kb": 243996,
+    "available_kb": 60536,
+    "free_kb": 7024,
+    "cached_kb": 73488,
+    "buffers_kb": 16,
+    "swap_total_kb": 0,
+    "swap_free_kb": 0
+  },
+  "disks": [
+    { "mount": "/data", "total_kb": 89568, "used_kb": 66248, "avail_kb": 18712 },
+    { "mount": "/tmp", "total_kb": 121996, "used_kb": 2928, "avail_kb": 119068 }
+  ],
+  "temperature_c": 48.0,
+  "audio": {
+    "volume": 10,
+    "volume_max": 20,
+    "muted": false,
+    "player": "spotify",
+    "state": "paused",
+    "player_volume": 50
+  },
+  "services": [
+    { "name": "quasar-bridge", "label": "Quasar Bridge", "active": true, "rss_kb": 40100 },
+    { "name": "soloist", "label": "Soloist", "active": true, "rss_kb": 41784 },
+    { "name": "spotify-mini2", "label": "spotify-mini2", "active": true, "rss_kb": 12444 },
+    { "name": "maind", "label": "Алиса (maind)", "active": true, "rss_kb": 59400 },
+    { "name": "dropbear", "label": "Dropbear SSH", "active": true, "rss_kb": 1963 },
+    { "name": "adb", "label": "ADB", "active": true, "rss_kb": 1292 }
+  ],
+  "processes": [
+    { "name": "soloist", "rss_kb": 41784 },
+    { "name": "quasar-bridge", "rss_kb": 40100 },
+    { "name": "maind · platformd", "rss_kb": 26136 },
+    { "name": "maind · mediad", "rss_kb": 15992 },
+    { "name": "spotify-mini2", "rss_kb": 12444 },
+    { "name": "maind · fluent-bitd", "rss_kb": 10520 },
+    { "name": "maind · telemetry", "rss_kb": 6752 },
+    { "name": "pulseaudio", "rss_kb": 5784 },
+    { "name": "unbound", "rss_kb": 3952 }
+  ],
+  "network": { "ssid": "Home", "rssi_dbm": -57 }
+}

@@ -1,0 +1,113 @@
+// Package telemetry defines the snapshot format sent by the station agent.
+package telemetry
+
+import (
+	"errors"
+	"fmt"
+)
+
+// Snapshot is one point-in-time report from the station. Every section except
+// Device is optional so a partial agent still produces a useful panel.
+type Snapshot struct {
+	Version   int       `json:"version,omitempty"`
+	TS        int64     `json:"ts,omitempty"`
+	Device    Device    `json:"device"`
+	UptimeSec *int64    `json:"uptime_s,omitempty"`
+	Load1     *float64  `json:"load1,omitempty"`
+	Load5     *float64  `json:"load5,omitempty"`
+	Load15    *float64  `json:"load15,omitempty"`
+	Memory    *Memory   `json:"memory,omitempty"`
+	Disks     []Disk    `json:"disks,omitempty"`
+	TempC     *float64  `json:"temperature_c,omitempty"`
+	Audio     *Audio    `json:"audio,omitempty"`
+	Services  []Service `json:"services,omitempty"`
+	Processes []Process `json:"processes,omitempty"`
+	Network   *Network  `json:"network,omitempty"`
+}
+
+type Device struct {
+	Name     string `json:"name,omitempty"`
+	Model    string `json:"model,omitempty"`
+	Firmware string `json:"firmware,omitempty"`
+	IP       string `json:"ip,omitempty"`
+	MAC      string `json:"mac,omitempty"`
+}
+
+type Memory struct {
+	TotalKB     int64 `json:"total_kb"`
+	AvailableKB int64 `json:"available_kb"`
+	FreeKB      int64 `json:"free_kb,omitempty"`
+	CachedKB    int64 `json:"cached_kb,omitempty"`
+	BuffersKB   int64 `json:"buffers_kb,omitempty"`
+	SwapTotalKB int64 `json:"swap_total_kb,omitempty"`
+	SwapFreeKB  int64 `json:"swap_free_kb,omitempty"`
+}
+
+type Disk struct {
+	Mount   string `json:"mount"`
+	TotalKB int64  `json:"total_kb"`
+	UsedKB  int64  `json:"used_kb,omitempty"`
+	AvailKB int64  `json:"avail_kb"`
+}
+
+type Audio struct {
+	Volume       int    `json:"volume"`
+	VolumeMax    int    `json:"volume_max,omitempty"`
+	Muted        bool   `json:"muted,omitempty"`
+	Player       string `json:"player,omitempty"`
+	State        string `json:"state,omitempty"`
+	PlayerVolume *int   `json:"player_volume,omitempty"`
+}
+
+type Service struct {
+	Name   string `json:"name"`
+	Label  string `json:"label,omitempty"`
+	Active bool   `json:"active"`
+	RSSKB  *int64 `json:"rss_kb,omitempty"`
+}
+
+type Process struct {
+	Name  string `json:"name"`
+	RSSKB int64  `json:"rss_kb"`
+}
+
+type Network struct {
+	SSID    string `json:"ssid,omitempty"`
+	RSSIDBM *int   `json:"rssi_dbm,omitempty"`
+}
+
+// Validate rejects obviously broken snapshots before they replace the panel state.
+func (s *Snapshot) Validate() error {
+	if s.Memory != nil && s.Memory.TotalKB <= 0 {
+		return errors.New("memory.total_kb must be positive")
+	}
+	if s.Memory != nil && (s.Memory.AvailableKB < 0 || s.Memory.AvailableKB > s.Memory.TotalKB) {
+		return errors.New("memory.available_kb out of range")
+	}
+	for i, d := range s.Disks {
+		if d.Mount == "" {
+			return fmt.Errorf("disks[%d].mount is required", i)
+		}
+		if d.TotalKB <= 0 || d.AvailKB < 0 || d.AvailKB > d.TotalKB {
+			return fmt.Errorf("disks[%d] has invalid sizes", i)
+		}
+	}
+	if s.TempC != nil && (*s.TempC < -50 || *s.TempC > 150) {
+		return errors.New("temperature_c out of range")
+	}
+	if s.Audio != nil {
+		max := s.Audio.VolumeMax
+		if max <= 0 {
+			max = 20
+		}
+		if s.Audio.Volume < 0 || s.Audio.Volume > max {
+			return errors.New("audio.volume out of range")
+		}
+	}
+	for i, svc := range s.Services {
+		if svc.Name == "" {
+			return fmt.Errorf("services[%d].name is required", i)
+		}
+	}
+	return nil
+}

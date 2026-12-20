@@ -1,0 +1,22 @@
+# build output
+/bin/
+/web/node_modules/
+/web/dist/*
+!/web/dist/.gitkeep
+
+# local runtime
+.env
+.env.local
+
+# impeccable working material
+/.impeccable/questions/
+/.impeccable/mocks/
+/.impeccable/review/
+/.impeccable/critique/
+/.impeccable/config.local.json
+/.impeccable/build/
+
+# editors / OS
+.DS_Store
+Thumbs.db
+*.log
