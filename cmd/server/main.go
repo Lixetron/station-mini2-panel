@@ -71,7 +71,7 @@ func main() {
 	}
 
 	if *source != "" {
-		p := &poller.Poller{URL: *source, Token: *sourceToken, Interval: *sourceInterval}
+		p := &poller.Poller{URL: *source, Token: *sourceToken, Interval: *sourceInterval, UserAgent: "station-mini2-panel/" + version}
 		var failing bool
 		var lastLog time.Time
 		p.OnSnapshot = func(snap telemetry.Snapshot) {

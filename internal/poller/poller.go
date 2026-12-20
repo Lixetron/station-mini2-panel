@@ -27,6 +27,7 @@ type Poller struct {
 	URL        string
 	Token      string
 	Interval   time.Duration
+	UserAgent  string
 	Client     *http.Client
 	OnSnapshot func(telemetry.Snapshot)
 	OnError    func(error)
@@ -74,7 +75,9 @@ func (p *Poller) Fetch(ctx context.Context) (telemetry.Snapshot, error) {
 	}
 	req.Header.Set("Authorization", "Bearer "+p.Token)
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "station-mini2-panel/0.1.0")
+	if p.UserAgent != "" {
+		req.Header.Set("User-Agent", p.UserAgent)
+	}
 	client := p.Client
 	if client == nil {
 		client = &http.Client{Timeout: 4 * time.Second}

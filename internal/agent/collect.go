@@ -3,13 +3,17 @@ package agent
 
 import (
 	"bufio"
+	"fmt"
+	"io"
 	"math"
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"station-mini2-panel/internal/telemetry"
@@ -21,6 +25,7 @@ const (
 	soloistRun  = "/tmp/soloist-run"
 	defaultName = "Станция Мини 2"
 	defaultMod  = "yandexmini_2"
+	wpaCtrlSock = "/var/run/wpa_supplicant/wlan0"
 )
 
 // Collect reads the current state of the station. Every section is best-effort:
@@ -277,15 +282,70 @@ func readNetwork() *telemetry.Network {
 	if b, err := os.ReadFile("/proc/net/wireless"); err == nil {
 		netw.RSSIDBM = parseWireless(string(b))
 	}
-	if netw.RSSIDBM == nil {
+	if ssid := readSSID(); ssid != "" {
+		netw.SSID = ssid
+	}
+	if netw.RSSIDBM == nil && netw.SSID == "" {
 		return nil
 	}
 	return netw
 }
 
+var (
+	ssidMu      sync.Mutex
+	ssidCached  string
+	ssidChecked time.Time
+)
+
+// readSSID asks wpa_supplicant over its control socket and caches the answer
+// briefly so frequent polling does not open a socket every time.
+func readSSID() string {
+	ssidMu.Lock()
+	defer ssidMu.Unlock()
+	if time.Since(ssidChecked) < 30*time.Second {
+		return ssidCached
+	}
+	ssidChecked = time.Now()
+	ssidCached = fetchSSID()
+	return ssidCached
+}
+
+func fetchSSID() string {
+	if runtime.GOOS != "linux" {
+		return ""
+	}
+	// wpa_supplicant's control socket is SOCK_DGRAM and replies to the sender
+	// address, so the client must bind its own abstract unix socket first.
+	conn, err := net.DialUnix("unixgram",
+		&net.UnixAddr{Name: fmt.Sprintf("@station-mini2-agent-%d", os.Getpid()), Net: "unixgram"},
+		&net.UnixAddr{Name: wpaCtrlSock, Net: "unixgram"})
+	if err != nil {
+		return ""
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(500 * time.Millisecond))
+	if _, err := io.WriteString(conn, "STATUS\n"); err != nil {
+		return ""
+	}
+	return parseSSID(conn)
+}
+
+func parseSSID(r io.Reader) string {
+	sc := bufio.NewScanner(r)
+	for sc.Scan() {
+		line := sc.Text()
+		if line == "" || line == "FAIL" {
+			break
+		}
+		if v, ok := strings.CutPrefix(line, "ssid="); ok {
+			return v
+		}
+	}
+	return ""
+}
+
 type procInfo struct {
 	comm    string
-	cmdline string
 	rssKB   int64
 	display string
 }
@@ -316,7 +376,6 @@ func readProcesses() []procInfo {
 		cmdline := strings.TrimSpace(strings.ReplaceAll(string(cmdRaw), "\x00", " "))
 		out = append(out, procInfo{
 			comm:    comm,
-			cmdline: cmdline,
 			rssKB:   rss,
 			display: displayName(comm, cmdline),
 		})

@@ -30,11 +30,9 @@ interface SevenSegProps {
 }
 
 export function SevenSeg({ value, height = 64, ariaLabel }: SevenSegProps) {
-  const chars = [...value].filter((ch) => ch === '.' || ch === '-' || /\d/.test(ch))
-  const widths = chars.map((ch) => (ch === '.' ? 14 : 52))
-  const totalWidth = Math.max(1, widths.reduce((sum, w) => sum + w, 0))
+  const chars = [...value].filter((ch) => ch === '-' || /\d/.test(ch))
+  const totalWidth = Math.max(1, chars.length * 52)
 
-  let x = 0
   return (
     <svg
       className="sevenseg"
@@ -43,37 +41,21 @@ export function SevenSeg({ value, height = 64, ariaLabel }: SevenSegProps) {
       role="img"
       aria-label={ariaLabel}
     >
-      {chars.map((ch, index) => {
-        const offset = x
-        x += widths[index]
-        if (ch === '.') {
-          return (
-            <circle
-              key={`${index}-dot`}
-              cx={offset + 5}
-              cy={61}
-              r={3.6}
-              fill="var(--color-led)"
+      {chars.map((ch, index) => (
+        <g key={`${index}-${ch}`} transform={`translate(${index * 52} 0)`}>
+          {Object.entries(PATHS).map(([name, d]) => (
+            <path
+              key={name}
+              d={d}
+              fill="none"
+              stroke="var(--color-led)"
+              strokeOpacity={new Set(SEGMENTS[ch] ?? []).has(name) ? 1 : 0.08}
+              strokeWidth={6}
+              strokeLinecap="round"
             />
-          )
-        }
-        const on = new Set(SEGMENTS[ch] ?? [])
-        return (
-          <g key={`${index}-${ch}`} transform={`translate(${offset} 0)`}>
-            {Object.entries(PATHS).map(([name, d]) => (
-              <path
-                key={name}
-                d={d}
-                fill="none"
-                stroke="var(--color-led)"
-                strokeOpacity={on.has(name) ? 1 : 0.08}
-                strokeWidth={6}
-                strokeLinecap="round"
-              />
-            ))}
-          </g>
-        )
-      })}
+          ))}
+        </g>
+      ))}
     </svg>
   )
 }

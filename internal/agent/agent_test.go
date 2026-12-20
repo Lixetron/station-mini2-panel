@@ -83,7 +83,7 @@ func TestBuildServicesAggregatesMaind(t *testing.T) {
 		{comm: "maind", rssKB: 100, display: "maind · platformd"},
 		{comm: "maind", rssKB: 50, display: "maind · mediad"},
 		{comm: "quasar-bridge", rssKB: 200, display: "quasar-bridge"},
-		{comm: "ld-linux-armhf.", rssKB: 300, display: "soloist", cmdline: "/bin/soloist"},
+		{comm: "ld-linux-armhf.", rssKB: 300, display: "soloist"},
 	}
 	svcs := buildServices(procs)
 	byName := map[string]telemetry.Service{}
@@ -164,6 +164,24 @@ func TestSenderReportsHTTPError(t *testing.T) {
 	res := sender.Send(context.Background(), []byte(`{}`))
 	if len(res) != 1 || res[0].Err == nil || !strings.Contains(res[0].Err.Error(), "401") {
 		t.Fatalf("expected 401 error, got %+v", res)
+	}
+}
+
+func TestParseSSID(t *testing.T) {
+	cases := []struct {
+		name, status, want string
+	}{
+		{"plain", "bssid=58:f2:fc:e1:3e:e8\nfreq=2412\nssid=HUAWEI-F1C4UI\nid=3\n\n", "HUAWEI-F1C4UI"},
+		{"spaces and equals", "ssid=My Home = 5G \nid=3\n", "My Home = 5G "},
+		{"cyrillic", "ssid=Дом\n\n", "Дом"},
+		{"empty value", "ssid=\nid=3\n", ""},
+		{"fail", "FAIL\n", ""},
+		{"empty", "", ""},
+	}
+	for _, tc := range cases {
+		if got := parseSSID(strings.NewReader(tc.status)); got != tc.want {
+			t.Errorf("%s: ssid = %q, want %q", tc.name, got, tc.want)
+		}
 	}
 }
 

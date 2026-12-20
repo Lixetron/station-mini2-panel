@@ -162,9 +162,9 @@ export default function App() {
                 <ServicesPanel services={snap.services} processes={snap.processes} />
               </div>
               <footer className="page-foot">
-                <span>station-mini2-panel {health?.version ?? '0.1.0'}</span>
+                <span>station-mini2-panel{health?.version ? ` ${health.version}` : ''}</span>
                 <span>
-                  приём данных: POST /api/ingest · обновление каждые 2 с
+                  живое обновление по SSE
                   {demo ? ' · демо-режим' : ''}
                 </span>
               </footer>
@@ -196,7 +196,7 @@ function BrandMark() {
 }
 
 function EmptyState({ error }: { error: string | null }) {
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:8080'
+  const origin = window.location.origin
   const curl = `curl -X POST ${origin}/api/ingest \\\n  -H "Authorization: Bearer $PANEL_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d @snapshot.json`
   return (
     <section className="panel empty-state">

@@ -18,8 +18,6 @@ import (
 	"station-mini2-panel/internal/agent"
 )
 
-const version = "0.1.0"
-
 func main() {
 	server := flag.String("server", os.Getenv("PANEL_URL"), "comma-separated ingest URLs (push mode)")
 	listen := flag.String("listen", os.Getenv("PANEL_LISTEN"), "listen address for GET /api/metrics (pull mode, e.g. :8081)")
@@ -73,7 +71,7 @@ func main() {
 		return
 	}
 
-	log.Printf("station-mini2-agent %s: %d target(s), interval %s", version, len(targets), *interval)
+	log.Printf("station-mini2-agent %s: %d target(s), interval %s", agent.Version, len(targets), *interval)
 
 	type targetState struct {
 		failing bool
@@ -136,7 +134,7 @@ func serve(ctx context.Context, addr, token string) error {
 		defer cancel()
 		_ = srv.Shutdown(shutdownCtx)
 	}()
-	log.Printf("station-mini2-agent %s: serving GET /api/metrics on %s", version, addr)
+	log.Printf("station-mini2-agent %s: serving GET /api/metrics on %s", agent.Version, addr)
 	err := srv.ListenAndServe()
 	if errors.Is(err, http.ErrServerClosed) {
 		<-done

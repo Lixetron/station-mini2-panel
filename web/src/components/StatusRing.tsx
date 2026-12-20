@@ -34,7 +34,7 @@ export function StatusRing({ zones, online, demo, centerTime }: StatusRingProps)
         aria-label={`Состояние колонки: ${summary}`}
       >
         <circle cx={CENTER} cy={CENTER} r={RADIUS} fill="none" stroke="var(--color-line-soft)" strokeWidth={STROKE} />
-        {zones.slice(0, 6).map((zone, index) => (
+        {zones.map((zone, index) => (
           <circle
             key={zone.id}
             cx={CENTER}

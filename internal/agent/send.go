@@ -13,7 +13,8 @@ import (
 	"time"
 )
 
-const agentVersion = "0.1.0"
+// Version is the station agent version.
+const Version = "0.1.0"
 
 // ParseTargets splits a comma-separated list of ingest URLs.
 func ParseTargets(raw string) ([]string, error) {
@@ -76,7 +77,7 @@ func (s *Sender) sendOne(ctx context.Context, target string, body []byte) error 
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+s.token)
-	req.Header.Set("User-Agent", "station-mini2-agent/"+agentVersion)
+	req.Header.Set("User-Agent", "station-mini2-agent/"+Version)
 	resp, err := s.client.Do(req)
 	if err != nil {
 		return err
