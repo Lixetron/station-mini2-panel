@@ -60,6 +60,25 @@ func TestIngestSetsStateAndOnlineWindow(t *testing.T) {
 	}
 }
 
+func TestSubscribeSignalsOnIngest(t *testing.T) {
+	st := New(10, 10*time.Second)
+	ch, unsubscribe := st.Subscribe()
+	st.Ingest(sampleSnapshot(), time.Now())
+	select {
+	case <-ch:
+	default:
+		t.Fatal("expected signal after ingest")
+	}
+	st.Ingest(sampleSnapshot(), time.Now())
+	st.Ingest(sampleSnapshot(), time.Now())
+	select {
+	case <-ch:
+	default:
+		t.Fatal("expected coalesced signal")
+	}
+	unsubscribe()
+}
+
 func TestHistoryCapTailAndSince(t *testing.T) {
 	st := New(5, 10*time.Second)
 	base := time.Date(2026, 12, 20, 15, 0, 0, 0, time.UTC)

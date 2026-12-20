@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"station-mini2-panel/internal/store"
@@ -33,6 +34,8 @@ type Server struct {
 	dist          fs.FS
 	version       string
 	mux           *http.ServeMux
+	closeOnce     sync.Once
+	closed        chan struct{}
 }
 
 func New(st *store.Store, opts Options) *Server {
@@ -47,9 +50,11 @@ func New(st *store.Store, opts Options) *Server {
 		dist:          opts.Dist,
 		version:       opts.Version,
 		mux:           http.NewServeMux(),
+		closed:        make(chan struct{}),
 	}
 	s.mux.HandleFunc("GET /api/health", s.handleHealth)
 	s.mux.HandleFunc("GET /api/state", s.handleState)
+	s.mux.HandleFunc("GET /api/state/stream", s.handleStateStream)
 	s.mux.HandleFunc("GET /api/history", s.handleHistory)
 	s.mux.HandleFunc("POST /api/ingest", s.handleIngest)
 	s.mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
@@ -60,6 +65,11 @@ func New(st *store.Store, opts Options) *Server {
 }
 
 func (s *Server) Handler() http.Handler { return s.mux }
+
+// Close ends active SSE streams so http.Server.Shutdown does not wait on them.
+func (s *Server) Close() {
+	s.closeOnce.Do(func() { close(s.closed) })
+}
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -72,6 +82,57 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, s.store.State(time.Now()))
+}
+
+// handleStateStream pushes a "state" event on connect and after every ingest.
+func (s *Server) handleStateStream(w http.ResponseWriter, r *http.Request) {
+	rc := http.NewResponseController(w)
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+
+	updates, unsubscribe := s.store.Subscribe()
+	defer unsubscribe()
+
+	send := func() bool {
+		data, err := json.Marshal(s.store.State(time.Now()))
+		if err != nil {
+			return false
+		}
+		// Bound each write so a stuck client cannot hold the handler forever.
+		_ = rc.SetWriteDeadline(time.Now().Add(10 * time.Second))
+		if _, err := io.WriteString(w, "event: state\ndata: "+string(data)+"\n\n"); err != nil {
+			return false
+		}
+		return rc.Flush() == nil
+	}
+	if !send() {
+		return
+	}
+
+	keepalive := time.NewTicker(20 * time.Second)
+	defer keepalive.Stop()
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-s.closed:
+			return
+		case <-updates:
+			if !send() {
+				return
+			}
+		case <-keepalive.C:
+			_ = rc.SetWriteDeadline(time.Now().Add(10 * time.Second))
+			if _, err := io.WriteString(w, ": ping\n\n"); err != nil {
+				return
+			}
+			if rc.Flush() != nil {
+				return
+			}
+		}
+	}
 }
 
 type historyResponse struct {

@@ -28,6 +28,7 @@ type Store struct {
 	snapshot   *telemetry.Snapshot
 	lastSeen   int64
 	history    []Point
+	subs       map[chan struct{}]struct{}
 }
 
 func New(maxHistory int, staleAfter time.Duration) *Store {
@@ -55,6 +56,30 @@ func (s *Store) Ingest(snap telemetry.Snapshot, now time.Time) {
 	s.history = append(s.history, point)
 	if len(s.history) > s.maxHistory {
 		s.history = append([]Point(nil), s.history[len(s.history)-s.maxHistory:]...)
+	}
+	for ch := range s.subs {
+		select {
+		case ch <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// Subscribe returns a coalescing signal channel fired after each Ingest and a
+// function that unsubscribes and closes it.
+func (s *Store) Subscribe() (<-chan struct{}, func()) {
+	ch := make(chan struct{}, 1)
+	s.mu.Lock()
+	if s.subs == nil {
+		s.subs = make(map[chan struct{}]struct{})
+	}
+	s.subs[ch] = struct{}{}
+	s.mu.Unlock()
+	return ch, func() {
+		s.mu.Lock()
+		delete(s.subs, ch)
+		s.mu.Unlock()
+		close(ch)
 	}
 }
 

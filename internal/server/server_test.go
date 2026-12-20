@@ -1,6 +1,8 @@
 package server
 
 import (
+	"bufio"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -80,6 +82,92 @@ func TestIngestAuthAndState(t *testing.T) {
 	}
 	if state.Point == nil || state.Point.MemAvailKB != 60536 {
 		t.Fatalf("unexpected point in state: %+v", state.Point)
+	}
+}
+
+func TestStateStreamPushesOnIngest(t *testing.T) {
+	srv := newTestServer(t, "secret", nil)
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/api/state/stream", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/event-stream") {
+		t.Fatalf("content-type = %q, want text/event-stream", ct)
+	}
+
+	reader := bufio.NewReader(resp.Body)
+	readEvent := func() string {
+		t.Helper()
+		var data string
+		for {
+			line, err := reader.ReadString('\n')
+			if err != nil {
+				t.Fatalf("read stream: %v", err)
+			}
+			line = strings.TrimRight(line, "\r\n")
+			if line == "" {
+				if data != "" {
+					return data
+				}
+				continue
+			}
+			if strings.HasPrefix(line, "data: ") {
+				data = strings.TrimPrefix(line, "data: ")
+			}
+		}
+	}
+
+	if first := readEvent(); !strings.Contains(first, `"snapshot":null`) {
+		t.Fatalf("initial state = %s", first)
+	}
+
+	ingestReq, err := http.NewRequest(http.MethodPost, ts.URL+"/api/ingest", strings.NewReader(sampleBody))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ingestReq.Header.Set("Authorization", "Bearer secret")
+	ingestResp, err := http.DefaultClient.Do(ingestReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ingestResp.Body.Close()
+	if ingestResp.StatusCode != http.StatusNoContent {
+		t.Fatalf("ingest: status = %d", ingestResp.StatusCode)
+	}
+
+	second := readEvent()
+	var state struct {
+		Online   bool `json:"online"`
+		Snapshot *struct {
+			Device struct {
+				Name string `json:"name"`
+			} `json:"device"`
+		} `json:"snapshot"`
+		Point *struct {
+			MemAvailKB int64 `json:"mem_avail_kb"`
+		} `json:"point"`
+	}
+	if err := json.Unmarshal([]byte(second), &state); err != nil {
+		t.Fatalf("decode state event: %v (%s)", err, second)
+	}
+	if !state.Online || state.Snapshot == nil || state.Snapshot.Device.Name != "Станция Мини 2" || state.Point == nil || state.Point.MemAvailKB != 60536 {
+		t.Fatalf("unexpected pushed state: %+v", state)
+	}
+
+	// Close must end active streams so http.Server.Shutdown does not hang.
+	srv.Close()
+	if _, err := reader.ReadString('\n'); err == nil {
+		t.Fatal("stream still open after Server.Close")
 	}
 }
 
