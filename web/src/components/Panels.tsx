@@ -336,24 +336,26 @@ export function AudioPanel({ audio }: AudioPanelProps) {
     <Panel
       id="audio"
       title="Звук"
-      className="span-5"
+      className="span-5 audio-panel"
       meta={audio.muted ? <StatusBadge tone="warn">выключен</StatusBadge> : undefined}
     >
-      <div className="audio-top">
-        <SevenSeg value={String(volumePct)} height={56} ariaLabel={`Громкость ${volumePct}%`} />
-        <div className="audio-info">
-          <div className="audio-level">
-            <span className="metric-number">{volume}</span>
-            <span className="metric-unit">из {max} шагов</span>
+      <div className="audio-body">
+        <div className="audio-top">
+          <SevenSeg value={String(volumePct)} height={56} ariaLabel={`Громкость ${volumePct}%`} />
+          <div className="audio-info">
+            <div className="audio-level">
+              <span className="metric-number">{volume}</span>
+              <span className="metric-unit">из {max} шагов</span>
+            </div>
+            <div className="metric-label">Уровень громкости колонки</div>
           </div>
-          <div className="metric-label">Уровень громкости колонки</div>
         </div>
-      </div>
 
-      <div className="volume-steps" role="img" aria-label={`Громкость ${volume} из ${max} шагов`}>
-        {steps.map((on, i) => (
-          <span key={i} className={on ? 'vol-step on' : 'vol-step'} />
-        ))}
+        <div className="volume-steps" role="img" aria-label={`Громкость ${volume} из ${max} шагов`}>
+          {steps.map((on, i) => (
+            <span key={i} className={on ? 'vol-step on' : 'vol-step'} />
+          ))}
+        </div>
       </div>
     </Panel>
   )
