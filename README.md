@@ -169,7 +169,7 @@ PANEL_URL="http://192.168.1.10:8080/api/ingest,http://192.168.1.50:8080/api/inge
 | `GET /api/state` | последний снимок, флаг `online`, `last_seen` и последняя точка `point` (без истории — ответ постоянного размера). |
 | `GET /api/state/stream` | SSE-поток: событие `state` с тем же JSON при подключении и после каждого ingest; `: ping` раз в 20 с. |
 | `GET /api/history?since=<ms>&limit=<n>` | точки истории: `since=0` — последние `limit` точек, `since=<t>` — только новее `t`. История хранится в памяти сервера панели. |
-| `GET /api/health` | `{"status":"ok","demo":false,"version":"0.1.0"}` |
+| `GET /api/health` | `{"status":"ok","demo":false,"version":"0.2.0"}` |
 
 API агента на колонке (`:8081`):
 
