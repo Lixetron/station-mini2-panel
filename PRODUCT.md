@@ -24,7 +24,7 @@ Go (stdlib HTTP server, embedded static build) + React/Vite/TypeScript + Tailwin
 
 ## Operating Context
 
-Колонка: Amlogic AXG, Linux 4.9.68, ~244 МБ RAM, `/data` ~89 МБ (свободно ~19 МБ), root и ADB/SSH. Сервер: домашний Linux (`srv-x541uv`), Docker, Traefik, mihomo. Панель открывается в браузере в локальной сети. Проект публикуется на GitHub отдельным репозиторием.
+Колонка: Amlogic AXG, Linux 4.9.68, ~244 МБ RAM, `/data` ~89 МБ (свободно ~19 МБ), root и ADB/SSH. Сервер: домашний Linux-сервер (Docker, Traefik, mihomo). Панель открывается в браузере в локальной сети. Проект публикуется на GitHub отдельным репозиторием.
 
 ## Capabilities and Constraints
 

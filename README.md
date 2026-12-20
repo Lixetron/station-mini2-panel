@@ -55,7 +55,7 @@ Vite отдаёт интерфейс на <http://localhost:5173> и прокс�
 
 ```powershell
 $env:PANEL_TOKEN="секретный-токен"
-go run ./cmd/server --addr 127.0.0.1:8080 --source http://192.168.20.60:8081/api/metrics
+go run ./cmd/server --addr 127.0.0.1:8080 --source http://192.168.1.60:8081/api/metrics
 ```
 
 Или соберите бинарник:
@@ -63,7 +63,7 @@ go run ./cmd/server --addr 127.0.0.1:8080 --source http://192.168.20.60:8081/api
 ```powershell
 go build -o bin/station-mini2-panel ./cmd/server
 $env:PANEL_TOKEN="секретный-токен"
-.\bin\station-mini2-panel.exe --addr 127.0.0.1:8080 --source http://192.168.20.60:8081/api/metrics
+.\bin\station-mini2-panel.exe --addr 127.0.0.1:8080 --source http://192.168.1.60:8081/api/metrics
 ```
 
 Несколько панелей (например, домашний сервер и локальная машина) просто опрашивают один и тот же
@@ -126,13 +126,13 @@ export PANEL_URL PANEL_TOKEN
 Проверка pull-режима с другой машины:
 
 ```bash
-curl -H "Authorization: Bearer $PANEL_TOKEN" http://192.168.20.60:8081/api/metrics
+curl -H "Authorization: Bearer $PANEL_TOKEN" http://192.168.1.60:8081/api/metrics
 ```
 
 Push на несколько панелей одновременно (альтернатива pull):
 
 ```sh
-PANEL_URL="http://192.168.20.1:8080/api/ingest,http://192.168.20.50:8080/api/ingest"
+PANEL_URL="http://192.168.1.10:8080/api/ingest,http://192.168.1.50:8080/api/ingest"
 ```
 
 В pull-режиме панель должна иметь исходящий доступ к порту 8081 колонки (в домашней сети — да;
@@ -148,7 +148,7 @@ PANEL_URL="http://192.168.20.1:8080/api/ingest,http://192.168.20.50:8080/api/ing
 | Флаг | По умолчанию | Назначение |
 |---|---|---|
 | `--addr` | `:8080` | адрес и порт HTTP-сервера |
-| `--source` / `PANEL_SOURCE` | — | URL метрик агента для pull-режима (например, `http://192.168.20.60:8081/api/metrics`) |
+| `--source` / `PANEL_SOURCE` | — | URL метрик агента для pull-режима (например, `http://192.168.1.60:8081/api/metrics`) |
 | `--source-token` / `PANEL_SOURCE_TOKEN` | = `--token` | Bearer-токен для опроса агента |
 | `--source-interval` | `2s` | интервал опроса агента |
 | `--token` / `PANEL_TOKEN` | — | Bearer-токен для `POST /api/ingest` (и по умолчанию для `--source-token`) |
@@ -210,7 +210,7 @@ docker run --rm -p 8080:8080 station-mini2-panel --demo
 ```bash
 docker run -d --name station-mini2-panel --restart unless-stopped \
   -p 8080:8080 -e PANEL_TOKEN=секретный-токен \
-  -e PANEL_SOURCE=http://192.168.20.60:8081/api/metrics \
+  -e PANEL_SOURCE=http://192.168.1.60:8081/api/metrics \
   station-mini2-panel
 ```
 

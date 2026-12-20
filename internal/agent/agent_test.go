@@ -103,14 +103,14 @@ func TestBuildServicesAggregatesMaind(t *testing.T) {
 }
 
 func TestParseTargets(t *testing.T) {
-	targets, err := ParseTargets(" http://192.168.20.1:8080/api/ingest , http://192.168.20.50:8080/api/ingest ")
+	targets, err := ParseTargets(" http://192.168.1.10:8080/api/ingest , http://192.168.1.50:8080/api/ingest ")
 	if err != nil {
 		t.Fatalf("ParseTargets: %v", err)
 	}
-	if len(targets) != 2 || targets[0] != "http://192.168.20.1:8080/api/ingest" {
+	if len(targets) != 2 || targets[0] != "http://192.168.1.10:8080/api/ingest" {
 		t.Fatalf("targets = %v", targets)
 	}
-	for _, bad := range []string{"", "192.168.20.1:8080", "ftp://host/ingest"} {
+	for _, bad := range []string{"", "192.168.1.10:8080", "ftp://host/ingest"} {
 		if _, err := ParseTargets(bad); err == nil {
 			t.Errorf("ParseTargets(%q) expected error", bad)
 		}

@@ -15,16 +15,16 @@ import (
 func sampleSnapshot() telemetry.Snapshot {
 	return telemetry.Snapshot{
 		Version: 1,
-		Device:  telemetry.Device{Name: "Станция Мини 2", IP: "192.168.20.60"},
+		Device:  telemetry.Device{Name: "Станция Мини 2", IP: "192.168.1.60"},
 		Memory:  &telemetry.Memory{TotalKB: 243996, AvailableKB: 60536},
 	}
 }
 
 func TestValidateURL(t *testing.T) {
-	if err := ValidateURL("http://192.168.20.60:8081/api/metrics"); err != nil {
+	if err := ValidateURL("http://192.168.1.60:8081/api/metrics"); err != nil {
 		t.Fatalf("valid URL rejected: %v", err)
 	}
-	for _, bad := range []string{"", "192.168.20.60:8081", "ftp://host/api"} {
+	for _, bad := range []string{"", "192.168.1.60:8081", "ftp://host/api"} {
 		if err := ValidateURL(bad); err == nil {
 			t.Errorf("ValidateURL(%q) expected error", bad)
 		}
