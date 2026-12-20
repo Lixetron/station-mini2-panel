@@ -275,10 +275,10 @@ export function AudioPanel({ audio }: AudioPanelProps) {
       }
     >
       <div className="audio-top">
-        <SevenSeg value={String(volume)} height={56} ariaLabel={`Громкость ${volume} из ${max}`} />
+        <SevenSeg value={String(volumePct)} height={56} ariaLabel={`Громкость ${volumePct}%`} />
         <div className="audio-info">
           <div className="audio-level">
-            <span className="metric-number">{volumePct}%</span>
+            <span className="metric-number">{volume}</span>
             <span className="metric-unit">из {max} шагов</span>
           </div>
           <div className="metric-label">Уровень громкости колонки</div>
