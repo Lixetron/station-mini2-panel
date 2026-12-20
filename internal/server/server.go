@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,38 +18,39 @@ import (
 )
 
 type Options struct {
-	Token       string
-	Demo        bool
-	StatePoints int
-	Dist        fs.FS
-	Version     string
+	Token         string
+	Demo          bool
+	HistoryPoints int
+	Dist          fs.FS
+	Version       string
 }
 
 type Server struct {
-	store       *store.Store
-	token       string
-	demo        bool
-	statePoints int
-	dist        fs.FS
-	version     string
-	mux         *http.ServeMux
+	store         *store.Store
+	token         string
+	demo          bool
+	historyPoints int
+	dist          fs.FS
+	version       string
+	mux           *http.ServeMux
 }
 
 func New(st *store.Store, opts Options) *Server {
-	if opts.StatePoints <= 0 {
-		opts.StatePoints = 300
+	if opts.HistoryPoints <= 0 {
+		opts.HistoryPoints = 300
 	}
 	s := &Server{
-		store:       st,
-		token:       opts.Token,
-		demo:        opts.Demo,
-		statePoints: opts.StatePoints,
-		dist:        opts.Dist,
-		version:     opts.Version,
-		mux:         http.NewServeMux(),
+		store:         st,
+		token:         opts.Token,
+		demo:          opts.Demo,
+		historyPoints: opts.HistoryPoints,
+		dist:          opts.Dist,
+		version:       opts.Version,
+		mux:           http.NewServeMux(),
 	}
 	s.mux.HandleFunc("GET /api/health", s.handleHealth)
 	s.mux.HandleFunc("GET /api/state", s.handleState)
+	s.mux.HandleFunc("GET /api/history", s.handleHistory)
 	s.mux.HandleFunc("POST /api/ingest", s.handleIngest)
 	s.mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
@@ -69,7 +71,32 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, s.store.State(time.Now(), s.statePoints))
+	writeJSON(w, http.StatusOK, s.store.State(time.Now()))
+}
+
+type historyResponse struct {
+	Now    int64         `json:"now"`
+	Points []store.Point `json:"points"`
+}
+
+func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	since, _ := strconv.ParseInt(q.Get("since"), 10, 64)
+	if since < 0 {
+		since = 0
+	}
+	limit := s.historyPoints
+	if raw := q.Get("limit"); raw != "" {
+		if v, err := strconv.Atoi(raw); err == nil && v > 0 && v < limit {
+			limit = v
+		}
+	}
+	points := s.store.History(since, limit)
+	if points == nil {
+		points = []store.Point{}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, historyResponse{Now: time.Now().UnixMilli(), Points: points})
 }
 
 func (s *Server) handleIngest(w http.ResponseWriter, r *http.Request) {

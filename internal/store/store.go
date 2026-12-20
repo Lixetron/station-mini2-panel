@@ -2,6 +2,7 @@
 package store
 
 import (
+	"sort"
 	"sync"
 	"time"
 
@@ -62,11 +63,12 @@ type State struct {
 	Online   bool                `json:"online"`
 	LastSeen int64               `json:"last_seen,omitempty"`
 	Snapshot *telemetry.Snapshot `json:"snapshot"`
-	History  []Point             `json:"history"`
+	Point    *Point              `json:"point,omitempty"`
 }
 
-// State returns the current view. historyPoints limits the returned tail (0 = all).
-func (s *Store) State(now time.Time, historyPoints int) State {
+// State returns the latest snapshot and the newest history point. History is
+// served separately by History so periodic polling stays small.
+func (s *Store) State(now time.Time) State {
 	nowMs := now.UnixMilli()
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -74,13 +76,30 @@ func (s *Store) State(now time.Time, historyPoints int) State {
 	st := State{Now: nowMs, Snapshot: s.snapshot, LastSeen: s.lastSeen}
 	st.Online = s.lastSeen > 0 && nowMs-s.lastSeen <= s.staleAfter.Milliseconds()
 	if len(s.history) > 0 {
-		start := 0
-		if historyPoints > 0 && len(s.history) > historyPoints {
-			start = len(s.history) - historyPoints
-		}
-		st.History = append([]Point(nil), s.history[start:]...)
+		p := s.history[len(s.history)-1]
+		st.Point = &p
 	}
 	return st
+}
+
+// History returns points newer than sinceMs (0 = from the beginning) capped
+// to the last limit points (limit <= 0 = all).
+func (s *Store) History(sinceMs int64, limit int) []Point {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	start := 0
+	if sinceMs > 0 {
+		start = sort.Search(len(s.history), func(i int) bool { return s.history[i].T > sinceMs })
+	}
+	pts := s.history[start:]
+	if limit > 0 && len(pts) > limit {
+		pts = pts[len(pts)-limit:]
+	}
+	if len(pts) == 0 {
+		return nil
+	}
+	return append([]Point(nil), pts...)
 }
 
 func pointFrom(snap telemetry.Snapshot, nowMs int64) Point {

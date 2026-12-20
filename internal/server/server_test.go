@@ -23,7 +23,7 @@ const sampleBody = `{
 func newTestServer(t *testing.T, token string, dist fstest.MapFS) *Server {
 	t.Helper()
 	st := store.New(100, 10*time.Second)
-	return New(st, Options{Token: token, StatePoints: 50, Dist: dist, Version: "test"})
+	return New(st, Options{Token: token, HistoryPoints: 50, Dist: dist, Version: "test"})
 }
 
 func TestIngestAuthAndState(t *testing.T) {
@@ -64,13 +64,56 @@ func TestIngestAuthAndState(t *testing.T) {
 				Name string `json:"name"`
 			} `json:"device"`
 		} `json:"snapshot"`
-		History []map[string]any `json:"history"`
+		Point *struct {
+			MemAvailKB int64 `json:"mem_avail_kb"`
+		} `json:"point"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &state); err != nil {
+	body := rec.Body.Bytes()
+	if strings.Contains(string(body), `"history"`) {
+		t.Fatalf("/api/state must not embed history: %s", body)
+	}
+	if err := json.Unmarshal(body, &state); err != nil {
 		t.Fatalf("decode state: %v", err)
 	}
-	if !state.Online || state.Snapshot.Device.Name != "Станция Мини 2" || len(state.History) != 1 {
+	if !state.Online || state.Snapshot.Device.Name != "Станция Мини 2" {
 		t.Fatalf("unexpected state: %+v", state)
+	}
+	if state.Point == nil || state.Point.MemAvailKB != 60536 {
+		t.Fatalf("unexpected point in state: %+v", state.Point)
+	}
+}
+
+func TestHistoryEndpoint(t *testing.T) {
+	srv := newTestServer(t, "secret", nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/ingest", strings.NewReader(sampleBody))
+	req.Header.Set("Authorization", "Bearer secret")
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("ingest: status = %d", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/history?limit=10", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("history: status = %d", rec.Code)
+	}
+	var hist struct {
+		Points []struct {
+			MemAvailKB int64 `json:"mem_avail_kb"`
+		} `json:"points"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &hist); err != nil {
+		t.Fatalf("decode history: %v", err)
+	}
+	if len(hist.Points) != 1 || hist.Points[0].MemAvailKB != 60536 {
+		t.Fatalf("unexpected history: %+v", hist)
+	}
+
+	rec = httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/history?since=9999999999999", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"points":[]`) {
+		t.Fatalf("empty since history: status = %d body = %s", rec.Code, rec.Body.String())
 	}
 }
 

@@ -29,7 +29,8 @@ func main() {
 	verbose := flag.Bool("verbose", false, "push: log every successful send")
 	flag.Parse()
 
-	if strings.TrimSpace(*token) == "" {
+	*token = strings.TrimSpace(*token)
+	if *token == "" {
 		log.Fatal("token is required: pass -token or set PANEL_TOKEN")
 	}
 
@@ -58,7 +59,7 @@ func main() {
 			log.Fatal(err)
 		}
 		failed := false
-		for _, r := range sender.Send(context.Background(), body) {
+		for _, r := range sender.Send(ctx, body) {
 			if r.Err != nil {
 				log.Printf("%s: %v", r.Target, r.Err)
 				failed = true
@@ -127,17 +128,21 @@ func serve(ctx context.Context, addr, token string) error {
 		WriteTimeout:      15 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
+	done := make(chan struct{})
 	go func() {
+		defer close(done)
 		<-ctx.Done()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(shutdownCtx)
 	}()
 	log.Printf("station-mini2-agent %s: serving GET /api/metrics on %s", version, addr)
-	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return err
+	err := srv.ListenAndServe()
+	if errors.Is(err, http.ErrServerClosed) {
+		<-done
+		return nil
 	}
-	return nil
+	return err
 }
 
 func collectAndEncode() ([]byte, error) {

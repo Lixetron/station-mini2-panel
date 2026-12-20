@@ -263,7 +263,7 @@ func parseWireless(data string) *int {
 			continue
 		}
 		level, err := strconv.ParseFloat(strings.TrimSuffix(fields[3], "."), 64)
-		if err != nil || level == 0 || level < -120 {
+		if err != nil || level >= 0 || level < -120 {
 			continue
 		}
 		v := int(math.Round(level))

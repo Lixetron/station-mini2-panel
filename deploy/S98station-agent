@@ -12,7 +12,7 @@ LOG="$RUN/agent.log"
 pids() {
     for f in /proc/[0-9]*/cmdline; do
         case "$(tr '\0' ' ' 2>/dev/null < "$f")" in
-            "$BIN"*) p=${f#/proc/}; echo "${p%/cmdline}" ;;
+            "$BIN"|"$BIN "*) p=${f#/proc/}; echo "${p%/cmdline}" ;;
         esac
     done
 }

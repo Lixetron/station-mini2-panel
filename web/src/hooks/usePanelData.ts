@@ -1,10 +1,24 @@
 import { useEffect, useState } from 'react'
-import type { Health, State } from '../types'
+import type { Health, HistoryResponse, Point, State } from '../types'
 
 const POLL_MS = 2000
+const HISTORY_CAP = 300
+const GAP_MS = 6000
+
+function mergePoints(existing: Point[], incoming: Point[]): Point[] {
+  if (incoming.length === 0) return existing
+  const byT = new Map<number, Point>()
+  for (const p of existing) byT.set(p.t, p)
+  for (const p of incoming) {
+    if (p && typeof p.t === 'number' && Number.isFinite(p.t)) byT.set(p.t, p)
+  }
+  const merged = [...byT.values()].sort((a, b) => a.t - b.t)
+  return merged.length > HISTORY_CAP ? merged.slice(merged.length - HISTORY_CAP) : merged
+}
 
 export function usePanelData() {
   const [state, setState] = useState<State | null>(null)
+  const [history, setHistory] = useState<Point[]>([])
   const [health, setHealth] = useState<Health | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -14,6 +28,28 @@ export function usePanelData() {
     let stopped = false
     let timer: number | undefined
     const controller = new AbortController()
+    let lastT = 0
+
+    const merge = (points: Point[]) => {
+      if (points.length === 0) return
+      for (const p of points) if (p.t > lastT) lastT = p.t
+      setHistory((prev) => mergePoints(prev, points))
+    }
+
+    const fetchHistory = async (since: number) => {
+      try {
+        const res = await fetch(`/api/history?since=${since}`, {
+          cache: 'no-store',
+          signal: controller.signal,
+        })
+        if (!res.ok) return
+        const data = (await res.json()) as HistoryResponse
+        if (stopped) return
+        merge(data.points ?? [])
+      } catch {
+        // The next successful state poll retries a gap fetch if points were missed.
+      }
+    }
 
     const load = async () => {
       try {
@@ -25,6 +61,18 @@ export function usePanelData() {
         setClockOffset(data.now - Date.now())
         setError(null)
         setLoading(false)
+        const p = data.point
+        if (p && typeof p.t === 'number') {
+          if (lastT === 0) {
+            merge([p])
+          } else if (p.t > lastT) {
+            if (p.t - lastT > GAP_MS) {
+              await fetchHistory(lastT)
+            } else {
+              merge([p])
+            }
+          }
+        }
       } catch (err) {
         if (stopped || (err instanceof DOMException && err.name === 'AbortError')) return
         setError(err instanceof Error ? err.message : 'нет связи')
@@ -35,6 +83,7 @@ export function usePanelData() {
     }
 
     load()
+    fetchHistory(0)
     fetch('/api/health', { cache: 'no-store', signal: controller.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -49,7 +98,7 @@ export function usePanelData() {
     }
   }, [])
 
-  return { state, health, error, loading, clockOffset }
+  return { state, history, health, error, loading, clockOffset }
 }
 
 export function useNow(intervalMs = 1000) {

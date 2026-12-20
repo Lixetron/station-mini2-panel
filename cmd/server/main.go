@@ -34,9 +34,13 @@ func main() {
 		demoInterval   = flag.Duration("demo-interval", 2*time.Second, "demo snapshot interval")
 		staleAfter     = flag.Duration("stale-after", 10*time.Second, "mark the station offline after this silence")
 		maxHistory     = flag.Int("history", 1800, "max history points kept in memory")
-		statePoints    = flag.Int("state-points", 300, "history points returned by /api/state")
+		historyPoints  = flag.Int("history-points", 300, "max history points returned by /api/history")
 	)
 	flag.Parse()
+
+	*token = strings.TrimSpace(*token)
+	*source = strings.TrimSpace(*source)
+	*sourceToken = strings.TrimSpace(*sourceToken)
 
 	if *demoMode && *source != "" {
 		log.Fatal("use either -demo or -source, not both")
@@ -95,11 +99,11 @@ func main() {
 	}
 
 	srv := server.New(st, server.Options{
-		Token:       *token,
-		Demo:        *demoMode,
-		StatePoints: *statePoints,
-		Dist:        dist,
-		Version:     version,
+		Token:         *token,
+		Demo:          *demoMode,
+		HistoryPoints: *historyPoints,
+		Dist:          dist,
+		Version:       version,
 	})
 
 	httpServer := &http.Server{
@@ -111,7 +115,9 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 
+	shutdownDone := make(chan struct{})
 	go func() {
+		defer close(shutdownDone)
 		<-ctx.Done()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -126,6 +132,7 @@ func main() {
 	if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
+	<-shutdownDone
 }
 
 // startDemo seeds ten minutes of history and keeps appending fresh snapshots.

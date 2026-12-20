@@ -82,7 +82,12 @@ export interface State {
   online: boolean
   last_seen?: number
   snapshot: Snapshot | null
-  history: Point[]
+  point?: Point
+}
+
+export interface HistoryResponse {
+  now: number
+  points: Point[]
 }
 
 export interface Health {

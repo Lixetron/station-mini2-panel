@@ -19,7 +19,7 @@ import {
 } from './lib/format'
 
 export default function App() {
-  const { state, health, error, loading, clockOffset } = usePanelData()
+  const { state, history, health, error, loading, clockOffset } = usePanelData()
   const localNow = useNow(1000)
   const serverNow = localNow + clockOffset
   const snap = state?.snapshot ?? null
@@ -33,7 +33,6 @@ export default function App() {
   const disks = snap?.disks
   const dataDisk = disks?.find((d) => d.mount === '/data') ?? disks?.[0]
   const rssi = snap?.network?.rssi_dbm
-  const history = state?.history ?? []
 
   const memPct = memory ? ratioPct(memory.available_kb, memory.total_kb) : null
   const diskPct = dataDisk ? ratioPct(dataDisk.avail_kb, dataDisk.total_kb) : null

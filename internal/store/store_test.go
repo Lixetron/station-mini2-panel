@@ -29,7 +29,7 @@ func TestIngestSetsStateAndOnlineWindow(t *testing.T) {
 	now := time.Date(2026, 12, 20, 15, 0, 0, 0, time.UTC)
 	st.Ingest(sampleSnapshot(), now)
 
-	got := st.State(now.Add(3*time.Second), 0)
+	got := st.State(now.Add(3 * time.Second))
 	if !got.Online {
 		t.Fatal("expected online right after ingest")
 	}
@@ -39,41 +39,52 @@ func TestIngestSetsStateAndOnlineWindow(t *testing.T) {
 	if got.LastSeen != now.UnixMilli() {
 		t.Fatalf("lastSeen = %d, want %d", got.LastSeen, now.UnixMilli())
 	}
-	if len(got.History) != 1 {
-		t.Fatalf("history len = %d, want 1", len(got.History))
+	if got.Point == nil {
+		t.Fatal("expected latest point in state")
 	}
-	p := got.History[0]
-	if p.MemAvailKB != 60536 || p.DiskAvailKB != 18712 || p.DiskTotalKB != 89568 {
-		t.Fatalf("unexpected point: %+v", p)
+	if got.Point.MemAvailKB != 60536 || got.Point.DiskAvailKB != 18712 || got.Point.DiskTotalKB != 89568 {
+		t.Fatalf("unexpected point: %+v", got.Point)
 	}
-	if p.TempC == nil || *p.TempC != 48.0 || p.Volume == nil || *p.Volume != 10 {
-		t.Fatalf("missing temp/volume in point: %+v", p)
+	if got.Point.TempC == nil || *got.Point.TempC != 48.0 || got.Point.Volume == nil || *got.Point.Volume != 10 {
+		t.Fatalf("missing temp/volume in point: %+v", got.Point)
 	}
 
-	stale := st.State(now.Add(11*time.Second), 0)
+	hist := st.History(0, 0)
+	if len(hist) != 1 || hist[0].T != now.UnixMilli() {
+		t.Fatalf("history = %+v, want one point at now", hist)
+	}
+
+	stale := st.State(now.Add(11 * time.Second))
 	if stale.Online {
 		t.Fatal("expected offline after stale window")
 	}
 }
 
-func TestHistoryCapAndTail(t *testing.T) {
+func TestHistoryCapTailAndSince(t *testing.T) {
 	st := New(5, 10*time.Second)
 	base := time.Date(2026, 12, 20, 15, 0, 0, 0, time.UTC)
 	for i := 0; i < 8; i++ {
 		st.Ingest(sampleSnapshot(), base.Add(time.Duration(i)*time.Second))
 	}
-	all := st.State(base.Add(10*time.Second), 0)
-	if len(all.History) != 5 {
-		t.Fatalf("history len = %d, want 5", len(all.History))
+	all := st.History(0, 0)
+	if len(all) != 5 {
+		t.Fatalf("history len = %d, want 5", len(all))
 	}
-	if all.History[0].T != base.Add(3*time.Second).UnixMilli() {
-		t.Fatalf("oldest kept point = %d, want t+3s", all.History[0].T)
+	if all[0].T != base.Add(3*time.Second).UnixMilli() {
+		t.Fatalf("oldest kept point = %d, want t+3s", all[0].T)
 	}
-	tail := st.State(base.Add(10*time.Second), 2)
-	if len(tail.History) != 2 {
-		t.Fatalf("tail len = %d, want 2", len(tail.History))
+	tail := st.History(0, 2)
+	if len(tail) != 2 {
+		t.Fatalf("tail len = %d, want 2", len(tail))
 	}
-	if tail.History[1].T != base.Add(7*time.Second).UnixMilli() {
-		t.Fatalf("tail newest = %d, want t+7s", tail.History[1].T)
+	if tail[1].T != base.Add(7*time.Second).UnixMilli() {
+		t.Fatalf("tail newest = %d, want t+7s", tail[1].T)
+	}
+	since := st.History(base.Add(5*time.Second).UnixMilli(), 0)
+	if len(since) != 2 || since[0].T != base.Add(6*time.Second).UnixMilli() || since[1].T != base.Add(7*time.Second).UnixMilli() {
+		t.Fatalf("since = %+v, want points t+6s and t+7s", since)
+	}
+	if got := st.History(base.Add(10*time.Second).UnixMilli(), 0); len(got) != 0 {
+		t.Fatalf("future since returned %d points, want 0", len(got))
 	}
 }

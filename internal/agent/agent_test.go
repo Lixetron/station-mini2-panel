@@ -54,6 +54,9 @@ func TestParseWireless(t *testing.T) {
 	if parseWireless("no wireless here") != nil {
 		t.Fatal("expected nil for missing interface")
 	}
+	if parseWireless("wlan0: 0000 61. 5. 0 0 0 0 0 0 0 0\n") != nil {
+		t.Fatal("expected positive level to be ignored")
+	}
 }
 
 func TestParseStatusAndDisplayName(t *testing.T) {
