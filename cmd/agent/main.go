@@ -1,12 +1,14 @@
-// station-mini2-agent collects Station Mini 2 telemetry and POSTs JSON snapshots
-// to one or more panel servers.
+// station-mini2-agent collects Station Mini 2 telemetry and either serves it
+// via GET /api/metrics (pull mode) or POSTs JSON snapshots to panel servers.
 package main
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
 	"strings"
@@ -19,19 +21,31 @@ import (
 const version = "0.1.0"
 
 func main() {
-	server := flag.String("server", os.Getenv("PANEL_URL"), "comma-separated ingest URLs")
-	token := flag.String("token", os.Getenv("PANEL_TOKEN"), "bearer token for /api/ingest")
-	interval := flag.Duration("interval", 2*time.Second, "snapshot interval")
-	once := flag.Bool("once", false, "collect and send one snapshot, then exit")
-	verbose := flag.Bool("verbose", false, "log every successful send")
+	server := flag.String("server", os.Getenv("PANEL_URL"), "comma-separated ingest URLs (push mode)")
+	listen := flag.String("listen", os.Getenv("PANEL_LISTEN"), "listen address for GET /api/metrics (pull mode, e.g. :8081)")
+	token := flag.String("token", os.Getenv("PANEL_TOKEN"), "bearer token")
+	interval := flag.Duration("interval", 2*time.Second, "push interval")
+	once := flag.Bool("once", false, "push: collect and send one snapshot, then exit")
+	verbose := flag.Bool("verbose", false, "push: log every successful send")
 	flag.Parse()
+
+	if strings.TrimSpace(*token) == "" {
+		log.Fatal("token is required: pass -token or set PANEL_TOKEN")
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	if strings.TrimSpace(*listen) != "" {
+		if err := serve(ctx, strings.TrimSpace(*listen), *token); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 
 	targets, err := agent.ParseTargets(*server)
 	if err != nil {
 		log.Fatalf("server: %v", err)
-	}
-	if strings.TrimSpace(*token) == "" {
-		log.Fatal("token is required: pass -token or set PANEL_TOKEN")
 	}
 	if *interval <= 0 {
 		*interval = 2 * time.Second
@@ -58,8 +72,6 @@ func main() {
 		return
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
 	log.Printf("station-mini2-agent %s: %d target(s), interval %s", version, len(targets), *interval)
 
 	type targetState struct {
@@ -104,6 +116,28 @@ func main() {
 			send()
 		}
 	}
+}
+
+func serve(ctx context.Context, addr, token string) error {
+	srv := &http.Server{
+		Addr:              addr,
+		Handler:           agent.NewMetricsHandler(token),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+	go func() {
+		<-ctx.Done()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(shutdownCtx)
+	}()
+	log.Printf("station-mini2-agent %s: serving GET /api/metrics on %s", version, addr)
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
 }
 
 func collectAndEncode() ([]byte, error) {

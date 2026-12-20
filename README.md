@@ -2,8 +2,10 @@
 
 Лёгкая веб-панель состояния для Яндекс Станции Мини 2 (и похожих колонок на Quasar):
 память, флеш-память, температура, громкость, плееры, сервисы и крупнейшие процессы.
-Колонка остаётся лёгкой — маленький агент отправляет JSON по `POST /api/ingest`, а сервер
-хранит последний снимок и короткую историю для графиков.
+Колонка остаётся лёгкой — маленький агент отдаёт телеметрию по read-only HTTP API
+(`GET /api/metrics`), а панель опрашивает его раз в 2 секунды и хранит последний снимок
+и короткую историю для графиков. Дополнительно поддерживается push-режим (`POST /api/ingest`,
+в т.ч. на несколько панелей сразу).
 
 ![Панель состояния Станции Мини 2](docs/screenshot.png)
 
@@ -48,30 +50,38 @@ Vite отдаёт интерфейс на <http://localhost:5173> и прокс�
 
 ## Режим с колонкой
 
-```bash
-PANEL_TOKEN=секретный-токен go run ./cmd/server --addr :8080
+Агент на колонке отдаёт `GET http://<IP колонки>:8081/api/metrics` (Bearer-токен), панель сама
+опрашивает его раз в 2 секунды:
+
+```powershell
+$env:PANEL_TOKEN="секретный-токен"
+go run ./cmd/server --addr 127.0.0.1:8080 --source http://192.168.20.60:8081/api/metrics
 ```
 
 Или соберите бинарник:
 
-```bash
+```powershell
 go build -o bin/station-mini2-panel ./cmd/server
-PANEL_TOKEN=секретный-токен ./bin/station-mini2-panel --addr :8080
+$env:PANEL_TOKEN="секретный-токен"
+.\bin\station-mini2-panel.exe --addr 127.0.0.1:8080 --source http://192.168.20.60:8081/api/metrics
 ```
 
-Проверьте приём данных тестовым снимком:
+Несколько панелей (например, домашний сервер и локальная машина) просто опрашивают один и тот же
+URL агента независимо друг от друга — входящие порты на машинах с панелью не нужны.
 
-```bash
-curl -X POST http://localhost:8080/api/ingest \
-  -H "Authorization: Bearer $PANEL_TOKEN" \
-  -H "Content-Type: application/json" \
-  --data-binary @examples/snapshot.json
+Альтернативный push-режим (агент сам шлёт POST на панель):
+
+```powershell
+$env:PANEL_TOKEN="секретный-токен"
+.\bin\station-mini2-panel.exe --addr :8080
+curl.exe -X POST http://localhost:8080/api/ingest -H "Authorization: Bearer $env:PANEL_TOKEN" -H "Content-Type: application/json" --data-binary "@examples/snapshot.json"
 ```
 
 ## Агент для колонки
 
-Агент — статический Go-бинарник (linux/arm64, ~2,3 МБ после UPX), который раз в 2 секунды
-читает `/proc`, `/sys`, громкость и статусы сервисов и отправляет JSON на панель.
+Агент — статический Go-бинарник (linux/arm64, ~2,3 МБ после UPX). В режиме pull он поднимает
+read-only HTTP API на `:8081` (`GET /api/metrics`, Bearer-токен) и на каждый запрос читает `/proc`,
+`/sys`, громкость и статусы сервисов. В push-режиме он раз в 2 секунды сам отправляет JSON на панель.
 Секции, которых нет на устройстве, просто пропускаются.
 
 Сборка:
@@ -92,8 +102,9 @@ adb push bin/station-mini2-agent /data/opt/station-mini2-agent/station-mini2-age
 adb shell chmod 755 /data/opt/station-mini2-agent/station-mini2-agent
 
 # 2. Конфиг (права 600; токен не попадает в аргументы процесса)
+#    pull-режим: PANEL_LISTEN=":8081" и PANEL_TOKEN (см. deploy/config.env.example)
 adb push deploy/config.env.example /data/opt/station-mini2-agent/config.env
-# отредактировать PANEL_URL и PANEL_TOKEN на колонке
+# отредактировать PANEL_LISTEN и PANEL_TOKEN на колонке
 adb shell chmod 600 /data/opt/station-mini2-agent/config.env
 
 # 3. Автозапуск
@@ -104,7 +115,7 @@ adb shell /etc/init.d/S98station-agent start
 adb shell /etc/init.d/S98station-agent status
 ```
 
-Проверка без установки (один снимок и выход):
+Проверка без установки (один снимок и выход в push-режиме):
 
 ```sh
 . /data/opt/station-mini2-agent/config.env
@@ -112,26 +123,35 @@ export PANEL_URL PANEL_TOKEN
 /data/opt/station-mini2-agent/station-mini2-agent -once
 ```
 
-Несколько панелей одновременно (например, домашний сервер и локальная машина для отладки):
+Проверка pull-режима с другой машины:
+
+```bash
+curl -H "Authorization: Bearer $PANEL_TOKEN" http://192.168.20.60:8081/api/metrics
+```
+
+Push на несколько панелей одновременно (альтернатива pull):
 
 ```sh
 PANEL_URL="http://192.168.20.1:8080/api/ingest,http://192.168.20.50:8080/api/ingest"
 ```
 
-Агент отправляет снимок во все адреса параллельно; каждая панель хранит свою историю.
-Локальный сервер на Windows должен принимать входящие на выбранном порту (правило
-брандмауэра для IP колонки). Для отладки интерфейса без второго экземпляра панели удобнее
-запустить `npm run dev` и направить прокси `/api` на домашний сервер.
+В pull-режиме панель должна иметь исходящий доступ к порту 8081 колонки (в домашней сети — да;
+порт открыт только в LAN и защищён Bearer-токеном). В push-режиме агент отправляет снимок во все
+адреса параллельно, а машины с панелями должны принимать входящие на выбранном порту.
 
-Флаги агента: `-server` (или `PANEL_URL`), `-token` (или `PANEL_TOKEN`), `-interval 2s`,
-`-once`, `-verbose`. Лог — `/tmp/station-mini2-agent/agent.log` (tmpfs, ротация при старте).
+Флаги агента: `-listen` (или `PANEL_LISTEN`, pull), `-server` (или `PANEL_URL`, push),
+`-token` (или `PANEL_TOKEN`), `-interval 2s` (push), `-once`, `-verbose`.
+Лог — `/tmp/station-mini2-agent/agent.log` (tmpfs, ротация при старте).
 
 ### Флаги сервера
 
 | Флаг | По умолчанию | Назначение |
 |---|---|---|
 | `--addr` | `:8080` | адрес и порт HTTP-сервера |
-| `--token` / `PANEL_TOKEN` | — | Bearer-токен для `POST /api/ingest` (обязателен вне `--demo`) |
+| `--source` / `PANEL_SOURCE` | — | URL метрик агента для pull-режима (например, `http://192.168.20.60:8081/api/metrics`) |
+| `--source-token` / `PANEL_SOURCE_TOKEN` | = `--token` | Bearer-токен для опроса агента |
+| `--source-interval` | `2s` | интервал опроса агента |
+| `--token` / `PANEL_TOKEN` | — | Bearer-токен для `POST /api/ingest` (и по умолчанию для `--source-token`) |
 | `--demo` | `false` | синтетическая колонка и история для отладки дизайна |
 | `--demo-interval` | `2s` | интервал новых demo-снимков |
 | `--stale-after` | `10s` | через сколько тишины колонка считается офлайн |
@@ -142,9 +162,16 @@ PANEL_URL="http://192.168.20.1:8080/api/ingest,http://192.168.20.50:8080/api/ing
 
 | Метод и путь | Описание |
 |---|---|
-| `POST /api/ingest` | принять снимок (JSON, до 64 КБ). Нужен заголовок `Authorization: Bearer <token>`. Ответ: `204 No Content`. |
+| `POST /api/ingest` | принять снимок (push-режим; JSON, до 64 КБ). Нужен заголовок `Authorization: Bearer <token>`. Ответ: `204 No Content`. |
 | `GET /api/state` | последний снимок, флаг `online`, `last_seen` и история для графиков. |
 | `GET /api/health` | `{"status":"ok","demo":false,"version":"0.1.0"}` |
+
+API агента на колонке (`:8081`):
+
+| Метод и путь | Описание |
+|---|---|
+| `GET /api/metrics` | текущий снимок колонки (JSON, Bearer-токен). |
+| `GET /healthz` | `ok` (без токена). |
 
 Формат снимка — `examples/snapshot.json`. Все секции, кроме `device`, необязательны:
 если агент чего-то не прислал, панель покажет «нет данных» вместо падения.
@@ -173,11 +200,13 @@ docker build -t station-mini2-panel .
 docker run --rm -p 8080:8080 station-mini2-panel --demo
 ```
 
-С токеном:
+С токеном и pull-режимом:
 
 ```bash
 docker run -d --name station-mini2-panel --restart unless-stopped \
-  -p 8080:8080 -e PANEL_TOKEN=секретный-токен station-mini2-panel
+  -p 8080:8080 -e PANEL_TOKEN=секретный-токен \
+  -e PANEL_SOURCE=http://192.168.20.60:8081/api/metrics \
+  station-mini2-panel
 ```
 
 ## Безопасность
@@ -185,8 +214,8 @@ docker run -d --name station-mini2-panel --restart unless-stopped \
 - Панель не имеет собственной авторизации пользователей — рассчитана на доверенную
   локальную сеть или VPN. Не выставляйте её в интернет напрямую; при необходимости
   ставьте за reverse proxy с авторизацией (Traefik, nginx basic auth, Authelia и т.п.).
-- `POST /api/ingest` защищён Bearer-токеном; без `PANEL_TOKEN` сервер не запустится вне
-  `--demo`.
+- API агента (`:8081`) и `POST /api/ingest` защищены Bearer-токеном; токен хранится в
+  `config.env` с правами `600` и не передаётся аргументом командной строки.
 - В репозитории нет секретов и личных данных; примеры используют условные IP и MAC.
 
 ## Структура
@@ -198,7 +227,8 @@ internal/telemetry/  формат снимка и валидация
 internal/store/      последний снимок + кольцевая история
 internal/demo/       синтетическая колонка для отладки
 internal/server/     API и раздача встроенного фронтенда
-internal/agent/      сбор метрик из /proc, /sys и файлов состояния; отправка POST
+internal/agent/      сбор метрик из /proc, /sys и файлов состояния; HTTP API и push
+internal/poller/     опрос GET /api/metrics агента (pull-режим)
 deploy/              init-скрипт S98station-agent и пример config.env
 web/                 React + Vite + TypeScript + Tailwind
 examples/snapshot.json
@@ -214,7 +244,7 @@ cd web && npm run build
 ## Дорожная карта
 
 - [x] Агент для колонки: статический Go-бинарник (arm64), чтение `/proc`, `/sys`,
-  громкости и статусов сервисов; отправка раз в 2 секунды (в т.ч. на несколько панелей).
+  громкости и статусов сервисов; pull-режим (`GET /api/metrics`) и push-режим (`POST`).
 - [ ] Управление громкостью и сервисами с панели (отдельный шаг, через `glagol`/агент).
 - [ ] Интеграция с Home Assistant (MQTT/HTTP).
 

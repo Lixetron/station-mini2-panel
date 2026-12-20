@@ -1,6 +1,8 @@
 #!/bin/sh
 # station-mini2-agent autostart for Yandex Station Mini 2 (BusyBox init).
-# Config: /data/opt/station-mini2-agent/config.env with PANEL_URL and PANEL_TOKEN.
+# Config: /data/opt/station-mini2-agent/config.env
+#   pull mode: PANEL_LISTEN=":8081" and PANEL_TOKEN
+#   push mode: PANEL_URL="http://panel:8080/api/ingest" and PANEL_TOKEN
 DIR=/data/opt/station-mini2-agent
 BIN="$DIR/station-mini2-agent"
 CFG="$DIR/config.env"
@@ -20,9 +22,9 @@ start)
     [ -x "$BIN" ] || exit 0
     [ -f "$CFG" ] || exit 0
     . "$CFG"
-    [ -n "$PANEL_URL" ] || exit 0
+    [ -n "$PANEL_URL" ] || [ -n "$PANEL_LISTEN" ] || exit 0
     [ -n "$PANEL_TOKEN" ] || exit 0
-    export PANEL_URL PANEL_TOKEN
+    export PANEL_URL PANEL_LISTEN PANEL_TOKEN
     [ -n "$(pids)" ] && exit 0
     mkdir -p "$RUN"
     if [ -f "$LOG" ] && [ "$(wc -c < "$LOG" 2>/dev/null || echo 0)" -gt 131072 ]; then
