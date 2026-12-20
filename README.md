@@ -68,8 +68,63 @@ curl -X POST http://localhost:8080/api/ingest \
   --data-binary @examples/snapshot.json
 ```
 
-Агент для колонки появится следующим шагом: статический Go-бинарник (arm64) будет читать
-`/proc`, `/sys` и файлы состояния и отправлять такой же JSON каждые 2 секунды.
+## Агент для колонки
+
+Агент — статический Go-бинарник (linux/arm64, ~2,3 МБ после UPX), который раз в 2 секунды
+читает `/proc`, `/sys`, громкость и статусы сервисов и отправляет JSON на панель.
+Секции, которых нет на устройстве, просто пропускаются.
+
+Сборка:
+
+```powershell
+$env:CGO_ENABLED='0'; $env:GOOS='linux'; $env:GOARCH='arm64'
+go build -trimpath -ldflags='-s -w' -o bin/station-mini2-agent ./cmd/agent
+Remove-Item Env:CGO_ENABLED,Env:GOOS,Env:GOARCH
+```
+
+Установка на колонку (root, SSH/ADB; `scp` на колонке нет — файлы кладутся через
+`adb push` или `ssh ... "cat > ..."`):
+
+```sh
+# 1. Каталог и бинарник
+mkdir -p /data/opt/station-mini2-agent
+adb push bin/station-mini2-agent /data/opt/station-mini2-agent/station-mini2-agent
+adb shell chmod 755 /data/opt/station-mini2-agent/station-mini2-agent
+
+# 2. Конфиг (права 600; токен не попадает в аргументы процесса)
+adb push deploy/config.env.example /data/opt/station-mini2-agent/config.env
+# отредактировать PANEL_URL и PANEL_TOKEN на колонке
+adb shell chmod 600 /data/opt/station-mini2-agent/config.env
+
+# 3. Автозапуск
+adb push deploy/S98station-agent /data/opt/station-mini2-agent/S98station-agent
+adb shell mount -o remount,rw /
+adb shell "cp /data/opt/station-mini2-agent/S98station-agent /etc/init.d/S98station-agent && chmod 755 /etc/init.d/S98station-agent && sync && mount -o remount,ro /"
+adb shell /etc/init.d/S98station-agent start
+adb shell /etc/init.d/S98station-agent status
+```
+
+Проверка без установки (один снимок и выход):
+
+```sh
+. /data/opt/station-mini2-agent/config.env
+export PANEL_URL PANEL_TOKEN
+/data/opt/station-mini2-agent/station-mini2-agent -once
+```
+
+Несколько панелей одновременно (например, домашний сервер и локальная машина для отладки):
+
+```sh
+PANEL_URL="http://192.168.20.1:8080/api/ingest,http://192.168.20.50:8080/api/ingest"
+```
+
+Агент отправляет снимок во все адреса параллельно; каждая панель хранит свою историю.
+Локальный сервер на Windows должен принимать входящие на выбранном порту (правило
+брандмауэра для IP колонки). Для отладки интерфейса без второго экземпляра панели удобнее
+запустить `npm run dev` и направить прокси `/api` на домашний сервер.
+
+Флаги агента: `-server` (или `PANEL_URL`), `-token` (или `PANEL_TOKEN`), `-interval 2s`,
+`-once`, `-verbose`. Лог — `/tmp/station-mini2-agent/agent.log` (tmpfs, ротация при старте).
 
 ### Флаги сервера
 
@@ -138,10 +193,13 @@ docker run -d --name station-mini2-panel --restart unless-stopped \
 
 ```text
 cmd/server/          HTTP-сервер, флаги, demo-генератор истории
+cmd/agent/           агент для колонки (сборка linux/arm64)
 internal/telemetry/  формат снимка и валидация
 internal/store/      последний снимок + кольцевая история
 internal/demo/       синтетическая колонка для отладки
 internal/server/     API и раздача встроенного фронтенда
+internal/agent/      сбор метрик из /proc, /sys и файлов состояния; отправка POST
+deploy/              init-скрипт S98station-agent и пример config.env
 web/                 React + Vite + TypeScript + Tailwind
 examples/snapshot.json
 ```
@@ -155,8 +213,8 @@ cd web && npm run build
 
 ## Дорожная карта
 
-- [ ] Агент для колонки: статический Go-бинарник (arm64), чтение `/proc`, `/sys`,
-  `/data/quasar/data/last_vendor_volume`, статусов сервисов; отправка раз в 2 секунды.
+- [x] Агент для колонки: статический Go-бинарник (arm64), чтение `/proc`, `/sys`,
+  громкости и статусов сервисов; отправка раз в 2 секунды (в т.ч. на несколько панелей).
 - [ ] Управление громкостью и сервисами с панели (отдельный шаг, через `glagol`/агент).
 - [ ] Интеграция с Home Assistant (MQTT/HTTP).
 

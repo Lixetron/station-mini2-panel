@@ -7,6 +7,7 @@
 # local runtime
 .env
 .env.local
+*.pid
 
 # impeccable working material
 /.impeccable/questions/
