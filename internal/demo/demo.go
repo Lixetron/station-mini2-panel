@@ -70,8 +70,8 @@ func (g *Generator) Snapshot(now time.Time) telemetry.Snapshot {
 	}
 
 	return telemetry.Snapshot{
-		Version:   1,
-		TS:        now.UnixMilli(),
+		Version: 1,
+		TS:      now.UnixMilli(),
 		Device: telemetry.Device{
 			Name:     "Станция Мини 2",
 			Model:    "yandexmini_2",

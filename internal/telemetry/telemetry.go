@@ -78,11 +78,30 @@ type Network struct {
 
 // Validate rejects obviously broken snapshots before they replace the panel state.
 func (s *Snapshot) Validate() error {
-	if s.Memory != nil && s.Memory.TotalKB <= 0 {
-		return errors.New("memory.total_kb must be positive")
+	if s.UptimeSec != nil && *s.UptimeSec < 0 {
+		return errors.New("uptime_s must not be negative")
 	}
-	if s.Memory != nil && (s.Memory.AvailableKB < 0 || s.Memory.AvailableKB > s.Memory.TotalKB) {
-		return errors.New("memory.available_kb out of range")
+	for name, v := range map[string]*float64{"load1": s.Load1, "load5": s.Load5, "load15": s.Load15} {
+		if v != nil && (*v < 0 || *v > 1000) {
+			return fmt.Errorf("%s out of range", name)
+		}
+	}
+	if s.Memory != nil {
+		m := s.Memory
+		if m.TotalKB <= 0 {
+			return errors.New("memory.total_kb must be positive")
+		}
+		if m.AvailableKB < 0 || m.AvailableKB > m.TotalKB {
+			return errors.New("memory.available_kb out of range")
+		}
+		for name, v := range map[string]int64{"free_kb": m.FreeKB, "cached_kb": m.CachedKB, "buffers_kb": m.BuffersKB} {
+			if v < 0 || v > m.TotalKB {
+				return fmt.Errorf("memory.%s out of range", name)
+			}
+		}
+		if m.SwapTotalKB < 0 || m.SwapFreeKB < 0 || m.SwapFreeKB > m.SwapTotalKB {
+			return errors.New("memory swap values out of range")
+		}
 	}
 	for i, d := range s.Disks {
 		if d.Mount == "" {
@@ -90,6 +109,9 @@ func (s *Snapshot) Validate() error {
 		}
 		if d.TotalKB <= 0 || d.AvailKB < 0 || d.AvailKB > d.TotalKB {
 			return fmt.Errorf("disks[%d] has invalid sizes", i)
+		}
+		if d.UsedKB < 0 || d.UsedKB > d.TotalKB {
+			return fmt.Errorf("disks[%d].used_kb out of range", i)
 		}
 	}
 	if s.TempC != nil && (*s.TempC < -50 || *s.TempC > 150) {
@@ -103,11 +125,25 @@ func (s *Snapshot) Validate() error {
 		if s.Audio.Volume < 0 || s.Audio.Volume > max {
 			return errors.New("audio.volume out of range")
 		}
+		if s.Audio.PlayerVolume != nil && (*s.Audio.PlayerVolume < 0 || *s.Audio.PlayerVolume > 100) {
+			return errors.New("audio.player_volume out of range")
+		}
 	}
 	for i, svc := range s.Services {
 		if svc.Name == "" {
 			return fmt.Errorf("services[%d].name is required", i)
 		}
+		if svc.RSSKB != nil && *svc.RSSKB < 0 {
+			return fmt.Errorf("services[%d].rss_kb must not be negative", i)
+		}
+	}
+	for i, p := range s.Processes {
+		if p.RSSKB < 0 {
+			return fmt.Errorf("processes[%d].rss_kb must not be negative", i)
+		}
+	}
+	if s.Network != nil && s.Network.RSSIDBM != nil && (*s.Network.RSSIDBM < -200 || *s.Network.RSSIDBM > 0) {
+		return errors.New("network.rssi_dbm out of range")
 	}
 	return nil
 }

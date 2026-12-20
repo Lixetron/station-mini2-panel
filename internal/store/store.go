@@ -21,12 +21,12 @@ type Point struct {
 }
 
 type Store struct {
-	mu          sync.RWMutex
-	maxHistory  int
-	staleAfter  time.Duration
-	snapshot    *telemetry.Snapshot
-	lastSeen    int64
-	history     []Point
+	mu         sync.RWMutex
+	maxHistory int
+	staleAfter time.Duration
+	snapshot   *telemetry.Snapshot
+	lastSeen   int64
+	history    []Point
 }
 
 func New(maxHistory int, staleAfter time.Duration) *Store {
@@ -58,11 +58,11 @@ func (s *Store) Ingest(snap telemetry.Snapshot, now time.Time) {
 }
 
 type State struct {
-	Now      int64                `json:"now"`
-	Online   bool                 `json:"online"`
-	LastSeen int64                `json:"last_seen,omitempty"`
-	Snapshot *telemetry.Snapshot  `json:"snapshot"`
-	History  []Point              `json:"history"`
+	Now      int64               `json:"now"`
+	Online   bool                `json:"online"`
+	LastSeen int64               `json:"last_seen,omitempty"`
+	Snapshot *telemetry.Snapshot `json:"snapshot"`
+	History  []Point             `json:"history"`
 }
 
 // State returns the current view. historyPoints limits the returned tail (0 = all).

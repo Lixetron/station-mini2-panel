@@ -183,7 +183,7 @@ export function StoragePanel({ disks }: StoragePanelProps) {
   const availPct = ratioPct(main.avail_kb, main.total_kb)
   const tone: Tone = availPct < 10 ? 'crit' : availPct < 25 ? 'warn' : 'ok'
   const used = main.used_kb ?? Math.max(0, main.total_kb - main.avail_kb)
-  const usedPct = ratioPct(used, main.total_kb)
+  const usedPct = Math.min(ratioPct(used, main.total_kb), 100 - availPct)
 
   return (
     <Panel
@@ -377,8 +377,8 @@ export function ServicesPanel({ services, processes }: ServicesPanelProps) {
           <div className="proc-block">
             <h3 className="sub-title">Крупнейшие процессы</h3>
             <ul className="proc-list">
-              {top.map((proc) => (
-                <li key={proc.name} className="proc-row">
+              {top.map((proc, index) => (
+                <li key={`${proc.name}-${index}`} className="proc-row">
                   <div className="proc-head">
                     <span className="proc-name">{proc.name}</span>
                     <span className="proc-rss">{kbToMb(proc.rss_kb)} МБ</span>

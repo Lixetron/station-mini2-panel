@@ -91,6 +91,29 @@ func TestIngestValidation(t *testing.T) {
 	}
 }
 
+func TestIngestAcceptsLowercaseBearer(t *testing.T) {
+	srv := newTestServer(t, "secret", nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/ingest", strings.NewReader(sampleBody))
+	req.Header.Set("Authorization", "bearer secret")
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want 204", rec.Code)
+	}
+}
+
+func TestIngestTooLarge(t *testing.T) {
+	srv := newTestServer(t, "secret", nil)
+	body := `{"device":{"name":"` + strings.Repeat("x", 70<<10) + `"}}`
+	req := httptest.NewRequest(http.MethodPost, "/api/ingest", strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer secret")
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status = %d, want 413", rec.Code)
+	}
+}
+
 func TestIngestDisabledWithoutToken(t *testing.T) {
 	srv := newTestServer(t, "", nil)
 	req := httptest.NewRequest(http.MethodPost, "/api/ingest", strings.NewReader(sampleBody))

@@ -82,8 +82,14 @@ func (s *Server) handleIngest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer r.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	body, err := io.ReadAll(r.Body)
 	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			http.Error(w, "body too large", http.StatusRequestEntityTooLarge)
+			return
+		}
 		http.Error(w, "cannot read body", http.StatusBadRequest)
 		return
 	}
@@ -101,12 +107,11 @@ func (s *Server) handleIngest(w http.ResponseWriter, r *http.Request) {
 }
 
 func bearerMatches(header, token string) bool {
-	const prefix = "Bearer "
-	if !strings.HasPrefix(header, prefix) {
+	parts := strings.Fields(header)
+	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
 		return false
 	}
-	got := strings.TrimPrefix(header, prefix)
-	return subtle.ConstantTimeCompare([]byte(got), []byte(token)) == 1
+	return subtle.ConstantTimeCompare([]byte(parts[1]), []byte(token)) == 1
 }
 
 func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
